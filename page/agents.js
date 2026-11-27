@@ -2,6 +2,10 @@
 // assets, MIT): what the name tags, cards and legend show. Generated from
 // magpie's internal/agent; a classic script, it sets globalThis.AgentOfficeAgents.
 globalThis.AgentOfficeAgents = {
+ "duanceng_levels": { "name": "断层·关卡", "icon": "duanceng_levels.svg", "color": "#354c45" },
+ "duanceng_combat": { "name": "断层·战斗", "icon": "duanceng_combat.svg", "color": "#354c45" },
+ "duanceng_visuals": { "name": "断层·表现", "icon": "duanceng_visuals.svg", "color": "#354c45" },
+ "duanceng_qa": { "name": "断层·测试", "icon": "duanceng_qa.svg", "color": "#354c45" },
  "agy": {
   "name": "Antigravity CLI",
   "icon": "antigravity-color.svg",
@@ -71,6 +75,16 @@ globalThis.AgentOfficeAgents = {
   "name": "Codex",
   "icon": "codex-color.svg",
   "color": "#5b5bd6"
+ },
+ "feishu-codex": {
+  "name": "飞书只读 Agent",
+  "icon": "feishu-readonly.svg",
+  "color": "#1f5bd8"
+ },
+ "feishu-coding": {
+  "name": "飞书修改 Agent",
+  "icon": "feishu-edit.svg",
+  "color": "#0e766e"
  },
  "commandcode": {
   "name": "Command Code",

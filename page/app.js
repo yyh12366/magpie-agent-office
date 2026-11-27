@@ -13,6 +13,7 @@
   const I = globalThis.AgentOfficeIcons
   const { Scene } = globalThis.AgentOfficeScene
   const Scene3D = globalThis.AgentOfficeScene3D
+  const Galaxy = globalThis.AgentOfficeGalaxy?.Galaxy
   const $ = (id) => document.getElementById(id)
   const el = (tag, cls, text) => {
     const e = document.createElement(tag)
@@ -24,8 +25,10 @@
   let themeLang = theme.lang
   let opts = {}
   try { opts = (await magpie.options.get()) || {} } catch {}
+  const cleanIds = (v) => Array.isArray(v) ? [...new Set(v.filter((x) => typeof x === "string" && x))] : []
   const view = {
-    mode: opts.mode === "list" ? "list" : "office",
+    // the inbox opens first once; after that the saved mode wins
+    mode: Number(opts.inboxV) !== 1 ? "inbox" : ["inbox", "list", "galaxy"].includes(opts.mode) ? opts.mode : "office",
     dim: ["2d", "iso", "3d"].includes(opts.dim) ? opts.dim : "3d",
     scene: ["office", "station", "cafe", "castle", "pirate", "graveyard"].includes(opts.scene) ? opts.scene : "office",
     quality: ["low", "medium", "high"].includes(opts.quality) ? opts.quality : "medium",
@@ -41,10 +44,16 @@
     // ignored until this version saves the preference again
     side: opts.side === true && Number(opts.sideV) === 2,
     cleared: opts.cleared && typeof opts.cleared === "object" && !Array.isArray(opts.cleared) ? { ...opts.cleared } : {},
+    // today's focus project, and the projects and agents put out of sight
+    focus: typeof opts.focus === "string" ? opts.focus : "",
+    muted: { projects: cleanIds(opts.muted?.projects), agents: cleanIds(opts.muted?.agents) },
+    // the person's own icon, colour and name per agent (model.brand reads it)
+    custom: M.cleanCustom(opts.icons),
   }
+  globalThis.AgentOfficeCustom = view.custom
   let manualLang = opts.lang === "auto" || M.LANG_NAMES[opts.lang] ? opts.lang : "auto"
   const state = {
-    snap: null, loaded: false, all: [], list: [], open: "", hover: "", showText: true,
+    snap: null, loaded: false, all: [], list: [], muted: [], inbox: null, open: "", hover: "", showText: true,
     alerts: new Map(), alertsSeeded: false, scene3Failed: false,
   }
   let floatHome = null
@@ -76,11 +85,13 @@
     document.querySelectorAll("[data-t]").forEach((e) => { e.textContent = t()[e.dataset.t] })
     $("pip").textContent = floatHome ? t().pipOn : t().pip
     document.documentElement.lang = lang || "en"
+    if (galaxy) galaxy.setLang(lang)
     statusLegend()
     lastLegend = ""
     railSig = ""
     todaySig = ""
     langSelectSig = ""
+    inboxSig = ""
     syncLangSelect()
     if (typeof scene2 !== "undefined") scene2.lang = lang
     if ($("optScene")) {
@@ -102,12 +113,15 @@
   function brandLegend() {
     const ids = []
     for (const a of state.list) if (!ids.includes(a.agent)) ids.push(a.agent)
-    const sig = ids.join(",")
+    const sig = ids.map((id) => id + ":" + M.brand(id).sig).join(",")
     if (sig === lastLegend) return
     lastLegend = sig
     $("brandLegend").replaceChildren(...ids.map((id) => {
       const b = M.brand(id)
-      const e = el("span", "lg")
+      const e = el("button", "lg")
+      e.type = "button"
+      e.title = t().iconEdit
+      e.addEventListener("click", (ev) => { ev.stopPropagation(); editIcon(id, e) })
       e.append(I.mark(b, 18), document.createTextNode(b.name))
       return e
     }))
@@ -147,6 +161,10 @@
   const scene2 = new Scene(office2, { dim: view.dim === "2d" ? "2d" : "3d", onFrame: (anchors) => { if (scene === scene2 && view.mode === "office" && !document.hidden) place(anchors) } })
   let scene3 = null
   let scene = scene2
+  // the galaxy: its own canvas, its own labels; the name tags stay hidden
+  const office4 = $("galaxy")
+  const galaxy = Galaxy ? new Galaxy(office4, { label: (a) => label(a), onFrame: () => { if (scene === galaxy && view.mode === "galaxy" && !document.hidden) place([]) } }) : null
+  const showsStage = () => view.mode === "office" || (view.mode === "galaxy" && !!galaxy)
 
   function wants3D() { return view.mode === "office" && view.dim === "3d" && !!Scene3D && !state.scene3Failed }
   function ensure3D() {
@@ -161,6 +179,14 @@
     return scene3
   }
   function activateScene() {
+    if (view.mode === "galaxy" && galaxy) {
+      try { scene2.stop() } catch {}
+      if (scene3) scene3.stop()
+      office2.hidden = true; office3.hidden = true; office4.hidden = false
+      scene = galaxy
+      return galaxy
+    }
+    if (galaxy) { galaxy.stop(); office4.hidden = true }
     office3.hidden = !wants3D()
     const s3 = ensure3D()
     if (s3) {
@@ -188,7 +214,7 @@
       $("tags").append(e)
       tags.set(a.key, e)
     }
-    const sig = [a.brand.icon, a.brand.name, a.title, a.status, a.sub].join("|")
+    const sig = [a.brand.sig, a.title, a.status, a.sub].join("|")
     if (e.dataset.sig !== sig) {
       e.dataset.sig = sig
       const name = el("span", "tn", a.title)
@@ -274,12 +300,15 @@
     canvas.addEventListener("click", (e) => {
       if (scene === scene3 && scene3.dragged) { scene3.dragged = false; return }
       const k = scene.hit(e.offsetX, e.offsetY)
+      // a click on the open dial keeps it open; outside it, back to the galaxy
+      if (scene === galaxy && galaxy.focused) { if (k !== galaxy.focused) close(); return }
       if (k) open(k)
       else close()
     })
   }
   bindCanvas(office2)
   bindCanvas(office3)
+  if (galaxy) bindCanvas(office4)
 
   // ---- context bars ------------------------------------------------------
   // 60% is worth noticing, 85% is nearly full; both use the same bar.
@@ -301,7 +330,9 @@
   const P = {}
   ;(() => {
     const head = el("div", "ph")
-    P.mark = el("span", "pmk")
+    P.mark = el("button", "pmk")
+    P.mark.type = "button"
+    P.mark.addEventListener("click", (e) => { e.stopPropagation(); editIcon(P.mark.dataset.agent, P.mark) })
     P.agent = el("span", "pa")
     P.when = el("span", "pw")
     P.close = el("button", "px", "✕")
@@ -360,8 +391,9 @@
   function fillPanel(a) {
     const w = t()
     const setText = (node, s) => { if (node.textContent !== s) node.textContent = s }
-    if (P.mark.dataset.icon !== a.brand.icon + a.brand.name) {
-      P.mark.dataset.icon = a.brand.icon + a.brand.name
+    P.mark.dataset.agent = a.agent
+    if (P.mark.dataset.icon !== a.brand.sig) {
+      P.mark.dataset.icon = a.brand.sig
       P.mark.replaceChildren(I.mark(a.brand, 18))
     }
     setText(P.agent, a.brand.name)
@@ -406,16 +438,20 @@
 
   // out of the office until its session moves again; kept in options, only
   // for sessions live.js still has
-  function clearAgent(key) {
-    const a = state.list.find((x) => x.key === key)
-    if (!a || !M.clearable(a)) return
+  function clearAgent(key) { clearMany([key]) }
+  function clearMany(keys) {
     const now = Date.now()
     const known = new Set((snapshot(now)?.sessions || []).map((s) => s?.key))
     const next = {}
     for (const [k, at] of Object.entries(view.cleared)) if (known.has(k)) next[k] = at
-    next[key] = a.at
+    let any = false
+    for (const key of keys) {
+      const a = state.list.find((x) => x.key === key)
+      if (a && M.clearable(a)) { next[key] = a.at; any = true }
+    }
+    if (!any) return
     view.cleared = next
-    close()
+    if (keys.includes(state.open)) close()
     refresh()
     save()
   }
@@ -425,6 +461,7 @@
     const a = state.list.find((x) => x.key === key)
     if (!a) return
     state.open = key
+    if (scene === galaxy) galaxy.focus(key)
     scene.selected = key
     scene.setSelected?.(key)
     msgSig = ""
@@ -445,6 +482,7 @@
   function close() {
     if (!state.open) return
     state.open = ""
+    if (galaxy) galaxy.focus("")
     scene.selected = ""
     scene.setSelected?.(null)
     panel.hidden = true
@@ -490,7 +528,7 @@
       rowsByKey.set(a.key, r)
     }
     const set = (n, s) => { if (n.textContent !== s) n.textContent = s }
-    if (r.mark.dataset.icon !== a.brand.icon) { r.mark.dataset.icon = a.brand.icon; r.mark.replaceChildren(I.mark(a.brand, 16)) }
+    if (r.mark.dataset.icon !== a.brand.sig) { r.mark.dataset.icon = a.brand.sig; r.mark.replaceChildren(I.mark(a.brand, 16)) }
     set(r.name, a.brand.name)
     set(r.title, a.title)
     const sub = a.sub === "noprog" || a.sub === "stuck" ? label(a)
@@ -547,6 +585,191 @@
     return state.loaded && state.snap ? t().empty : t().noFile
   }
 
+  // ---- the inbox --------------------------------------------------------
+  // what needs you, then what finished and waits for one look; what works is
+  // a row of chips. Rebuilt only when what it shows changes (times to the
+  // minute), so a button doesn't move under the pointer every second.
+  const ix = { open: { other: false, muted: false }, menu: "" }
+  let inboxSig = ""
+  const minuteAgo = (a) => M.ago(Math.floor((Date.now() - a.at) / 60000) * 60000, lang)
+  const where = (a) => [a.repo, a.project && a.project !== a.repo ? a.project : ""].filter(Boolean).join(" / ")
+  const inboxWords = (a) => a.status === "done" ? a.reply || a.step || a.query : a.error || a.reply || a.query || a.step
+  function ibtn(text, act, data = {}, primary = false) {
+    const b = el("button", "ib-btn" + (primary ? " primary" : ""), text)
+    b.type = "button"
+    b.dataset.act = act
+    Object.assign(b.dataset, data)
+    return b
+  }
+  function inboxCard(a) {
+    const w = t()
+    const need = a.status !== "done"
+    const card = el("article", "ix-card " + (need ? "need" : "review"))
+    const meta = el("div", "ix-meta")
+    const who = el("span", "who")
+    who.append(I.mark(a.brand, 16), document.createTextNode(a.brand.name))
+    const badge = el("span", "badge", label(a))
+    badge.style.setProperty("--c", M.COLORS[a.status])
+    meta.append(who)
+    if (where(a)) meta.append(el("span", "where", where(a)))
+    const when = el("span", "when", minuteAgo(a))
+    when.dataset.at = a.at
+    meta.append(badge, when)
+    const title = el("button", "ix-title", a.title || where(a) || a.brand.name)
+    title.type = "button"
+    title.dataset.act = "open"
+    title.dataset.key = a.key
+    card.append(meta, title)
+    const words = state.showText ? inboxWords(a) : ""
+    if (words) card.append(el("div", "ix-text", words))
+    const acts = el("div", "ix-acts")
+    if (need) acts.append(ibtn(w.openIt, "open", { key: a.key }, true), ibtn(w.dismissIt, "seen", { key: a.key }))
+    else acts.append(ibtn(w.seen, "seen", { key: a.key }, true), ibtn(w.openIt, "open", { key: a.key }))
+    acts.append(ibtn(w.muteMore, "menu", { key: a.key }))
+    card.append(acts)
+    if (ix.menu === a.key) {
+      const m = el("div", "ix-mute")
+      if (a.repo) m.append(ibtn(M.fill(w.muteProject, a.repo), "mute", { kind: "projects", id: a.repo }))
+      m.append(ibtn(M.fill(w.muteAgent, M.brand(a.agent).name), "mute", { kind: "agents", id: a.agent }))
+      card.append(m)
+    }
+    return card
+  }
+  function inboxSection(cls, dot, name, count, extra) {
+    const s = el("section", "ix-sec " + cls)
+    const h = el("h2", "ix-h")
+    if (dot) { const i = el("i"); i.style.background = dot; h.append(i) }
+    h.append(document.createTextNode(name + " "), el("b", null, String(count)), el("span", "grow"))
+    if (extra) h.append(extra)
+    s.append(h)
+    return s
+  }
+  function inboxFold(id, parts) {
+    const b = el("button", "ix-fold")
+    b.type = "button"
+    b.dataset.act = "fold"
+    b.dataset.id = id
+    b.setAttribute("aria-expanded", String(!!ix.open[id]))
+    b.append(...parts, el("span", "grow"), el("span", null, ix.open[id] ? t().hide : t().show))
+    return b
+  }
+  function renderInbox(d) {
+    const w = t()
+    const pick = (a) => [a.key, a.title, a.status, a.sub, a.brand.sig, a.repo, a.project, a.at, state.showText ? inboxWords(a) : ""]
+    const sig = JSON.stringify([lang, state.showText, view.focus, ix, view.muted, d.need.map(pick), d.review.map(pick), d.other.map(pick),
+      d.working.map((a) => [a.key, a.title, a.brand.sig]), d.older.length, d.projects.map((p) => [p.name, p.need, p.review]), state.muted.length])
+    if (sig === inboxSig) {
+      // only the times move: written in place
+      for (const n of $("ixBody").querySelectorAll(".when[data-at]")) {
+        const s = M.ago(Math.floor((Date.now() - Number(n.dataset.at)) / 60000) * 60000, lang)
+        if (n.textContent !== s) n.textContent = s
+      }
+      return
+    }
+    inboxSig = sig
+    // the projects: one click makes one today's focus, All shows them all
+    const chip = (name, p, count, need) => {
+      const b = el("button", "ix-pj")
+      b.type = "button"
+      b.dataset.act = "focus"
+      b.dataset.p = p
+      b.setAttribute("aria-pressed", String(view.focus === p))
+      if (need) b.append(el("i"))
+      b.append(document.createTextNode(name))
+      if (count) b.append(el("span", "n", String(count)))
+      return b
+    }
+    const heads = [chip(w.allProjects, "", d.needAll + d.reviewAll, d.needAll)]
+    for (const p of d.projects) heads.push(chip(p.name, p.name, p.need + p.review, p.need))
+    if (view.focus) heads.push(el("span", "ix-tip", w.focusTip))
+    $("ixProjects").replaceChildren(...heads)
+
+    const kids = []
+    if (d.need.length) {
+      const s = inboxSection("need", M.COLORS.waiting, w.needYou, d.need.length)
+      s.append(...d.need.map(inboxCard))
+      kids.push(s)
+    }
+    if (d.review.length) {
+      const s = inboxSection("review", M.COLORS.done, w.inboxReview, d.review.length, ibtn(w.seenAll, "seenAll"))
+      s.append(...d.review.map(inboxCard))
+      kids.push(s)
+    }
+    if (!d.need.length && !d.review.length) {
+      const e = el("div", "ix-empty")
+      e.append(el("b", null, w.inboxEmpty))
+      if (d.working.length) e.append(el("span", null, M.fill(w.inboxEmptyWork, d.working.length)))
+      kids.push(e)
+    }
+    if (d.other.length) {
+      const s = el("section", "ix-sec other")
+      const needN = d.other.filter((a) => a.status !== "done").length
+      const parts = [el("span", null, M.fill(w.otherProjects, d.other.length))]
+      if (needN) parts.push(el("span", "warn", M.fill(w.otherNeed, needN)))
+      s.append(inboxFold("other", parts))
+      if (ix.open.other) s.append(...d.other.map(inboxCard))
+      kids.push(s)
+    }
+    if (d.working.length) {
+      const s = inboxSection("working", M.COLORS.executing, w.inboxWorking, d.working.length)
+      const chips = el("div", "ix-chips")
+      for (const a of d.working) {
+        const c = el("button", "ix-chip")
+        c.type = "button"
+        c.dataset.act = "open"
+        c.dataset.key = a.key
+        // only "working": its step changes every second, the chip doesn't
+        c.title = [a.brand.name, where(a)].filter(Boolean).join(" · ")
+        const dot = el("i")
+        dot.style.background = M.COLORS.executing
+        c.append(I.mark(a.brand, 15), el("span", null, a.title || where(a) || a.brand.name), dot)
+        chips.append(c)
+      }
+      s.append(chips)
+      kids.push(s)
+    }
+    if (d.older.length) {
+      const r = el("div", "ix-row")
+      r.append(el("span", null, M.fill(w.inboxOlder, d.older.length)), ibtn(w.archiveAll, "archiveOld"))
+      kids.push(r)
+    }
+    const rules = [...view.muted.projects.map((id) => ["projects", id, id]), ...view.muted.agents.map((id) => ["agents", id, M.brand(id).name])]
+    if (rules.length) {
+      const s = el("section", "ix-sec muted")
+      s.append(inboxFold("muted", [el("span", null, M.fill(w.mutedHead, state.muted.filter((a) => !a.subagent).length))]))
+      if (ix.open.muted) {
+        const chips = el("div", "ix-chips")
+        for (const [kind, id, name] of rules) chips.append(ibtn(`${name} · ${w.unmute}`, "unmute", { kind, id }))
+        s.append(chips)
+      }
+      kids.push(s)
+    }
+    $("ixBody").replaceChildren(...kids)
+  }
+  function setMuted(kind, id, on) {
+    if (!id || !view.muted[kind]) return
+    const rest = view.muted[kind].filter((x) => x !== id)
+    view.muted[kind] = on ? [...rest, id] : rest
+    ix.menu = ""
+    refresh()
+    save()
+  }
+  $("inbox").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-act]")
+    if (!b) return
+    const { act, key, p, kind, id } = b.dataset
+    if (act === "open") { open(key); return }
+    if (act === "seen") return clearMany([key])
+    if (act === "seenAll") return clearMany((state.inbox?.review || []).map((a) => a.key))
+    if (act === "archiveOld") return clearMany((state.inbox?.older || []).map((a) => a.key))
+    if (act === "mute") return setMuted(kind, id, true)
+    if (act === "unmute") return setMuted(kind, id, false)
+    if (act === "menu") ix.menu = ix.menu === key ? "" : key
+    else if (act === "fold") ix.open[id] = !ix.open[id]
+    else if (act === "focus") { view.focus = p || ""; ix.open.other = false; save() }
+    refresh()
+  })
+
   // ---- the side rail ----------------------------------------------------
   // the same three groups as the list, in a compact panel over the office;
   // a row opens the same click-only detail panel
@@ -590,7 +813,8 @@
   // ---- Today ------------------------------------------------------------
   let todaySig = ""
   function renderToday() {
-    const data = M.today(state.list)
+    // muting hides a session, not what it used today
+    const data = M.today([...state.list, ...state.muted])
     $("todayTokens").textContent = data.hasUsage && data.tokens ? M.fmtTokens(data.tokens) : ""
     const sig = lang + "|" + JSON.stringify(data)
     if (sig === todaySig) return
@@ -711,6 +935,7 @@
     for (const a of state.all) {
       // sample agents are not news
       if (String(a.key).startsWith("demo|")) continue
+      if (a.muted || (view.focus && (a.repo || a.project) !== view.focus)) continue
       next.set(a.key, a.status)
       const was = state.alerts.get(a.key)
       if (seeded && (a.status === "waiting" || a.status === "error") && was !== a.status) showToast(a)
@@ -736,21 +961,24 @@
     }
     const base = { ...view, progress: true }
     state.all = M.agents(snap, now, { ...base, agents: [], showSub: true, showIdle: true })
-    state.list = M.agents(snap, now, base)
+    const shown = M.agents(snap, now, base)
+    state.list = shown.filter((a) => !a.muted)
+    state.muted = shown.filter((a) => a.muted)
     if (!state.showText) {
-      state.list = M.redact(state.list); state.all = M.redact(state.all)
+      state.list = M.redact(state.list); state.all = M.redact(state.all); state.muted = M.redact(state.muted)
       if (wasText) $("toasts").replaceChildren()
       if (!state.open) clearPanelText()
     }
     const c = M.counts(state.list)
+    state.inbox = M.inbox(state.list, { now, focus: view.focus })
     const set = (id, v) => { const n = $(id); if (n.textContent !== String(v)) n.textContent = v }
-    set("nNeed", c.needYou)
+    set("nNeed", state.inbox.needAll)
     set("nWork", c.working)
-    set("nDone", c.done)
-    $("counts").classList.toggle("alert", c.needYou > 0)
+    set("nDone", state.inbox.reviewAll)
+    $("counts").classList.toggle("alert", state.inbox.needAll > 0)
     const active = activateScene()
     active.setAgents(state.list)
-    if (view.mode === "office") active.start()
+    if (showsStage()) active.start()
     const keys = new Set(state.list.map((a) => a.key))
     for (const [k, e] of tags) if (!keys.has(k)) { e.remove(); tags.delete(k) }
     for (const a of state.list) tagFor(a)
@@ -767,12 +995,13 @@
     live.classList.toggle("stale", !!state.snap && age > 15000)
     live.title = state.snap ? M.fill(t().stale, M.ago(age, lang)) : ""
     rows()
+    if (view.mode === "inbox") renderInbox(state.inbox)
     brandLegend()
     renderRail()
     renderToday()
     renderAgentFilter()
     trackAlerts()
-    document.title = c.needYou ? `(${c.needYou}) ${t().title}` : t().title
+    document.title = state.inbox.needAll ? `(${state.inbox.needAll}) ${t().title}` : t().title
   }
 
   function select(group, attr, value) {
@@ -782,14 +1011,111 @@
   function setMode(m) {
     view.mode = m
     select("modes", "mode", m)
-    $("stage").hidden = m !== "office"
+    $("stage").hidden = !showsStage()
     $("listview").hidden = m !== "list"
+    $("inbox").hidden = m !== "inbox"
     $("dims").classList.toggle("off", m !== "office")
     railSig = ""
-    if (m === "office") { const s = activateScene(); s.resize(); s.start() }
-    else { try { scene2.stop() } catch {} ; if (scene3) scene3.stop() }
+    if (showsStage()) { const s = activateScene(); s.resize(); s.start() }
+    else { try { scene2.stop() } catch {} ; if (scene3) scene3.stop(); if (galaxy) galaxy.stop() }
     refresh()
   }
+
+  // ---- an agent's own icon, colour and name ---------------------------------
+  // opened from the panel's mark or the legend; each change shows at once and
+  // is kept in the plugin's options (icons), uploads shrunk to a small PNG
+  const builtinIcons = [...new Set(Object.values(globalThis.AgentOfficeAgents || {}).map((a) => a.icon).filter(Boolean))].sort()
+  const iconBox = el("div", "menu iconbox")
+  iconBox.hidden = true
+  iconBox.addEventListener("click", (e) => e.stopPropagation())
+  document.body.append(iconBox)
+  let iconAgent = ""
+  function setCustom(id, patch) {
+    const next = { ...(view.custom[id] || {}), ...patch }
+    for (const k of Object.keys(next)) if (!next[k]) delete next[k]
+    const clean = M.cleanCustom({ [id]: next })[id]
+    if (clean) view.custom[id] = clean
+    else delete view.custom[id]
+    globalThis.AgentOfficeCustom = view.custom
+    lastLegend = ""; agentFilterSig = ""; railSig = ""
+    refresh()
+    renderIconEdit()
+    save()
+  }
+  // read as data: (the page's CSP allows data: images, not blob:)
+  async function shrink(file) {
+    const url = await new Promise((resolve, reject) => {
+      const r = new FileReader()
+      r.onload = () => resolve(String(r.result))
+      r.onerror = () => reject(r.error)
+      r.readAsDataURL(file)
+    })
+    return new Promise((resolve, reject) => {
+      const img = new Image()
+      img.onload = () => {
+        const n = 96, c = document.createElement("canvas")
+        c.width = c.height = n
+        const g = c.getContext("2d")
+        const k = Math.min(n / img.naturalWidth, n / img.naturalHeight) || 1
+        const w = img.naturalWidth * k, h = img.naturalHeight * k
+        g.drawImage(img, (n - w) / 2, (n - h) / 2, w, h)
+        let out = c.toDataURL("image/png")
+        if (out.length > 100000) out = c.toDataURL("image/webp", 0.85)
+        resolve(out)
+      }
+      img.onerror = () => { reject(new Error("image")) }
+      img.src = url
+    })
+  }
+  function renderIconEdit() {
+    if (iconBox.hidden || !iconAgent) return
+    const w = t(), id = iconAgent, b = M.brand(id)
+    const head = el("div", "ib-head")
+    head.append(I.mark(b, 40), el("div", "ib-title", w.iconEdit))
+    const name = el("input", "ib-name")
+    name.type = "text"; name.maxLength = 40; name.value = view.custom[id]?.name || ""
+    name.placeholder = globalThis.AgentOfficeAgents?.[id]?.name || id
+    name.addEventListener("change", () => setCustom(id, { name: name.value.trim() }))
+    const nameRow = el("label", "ib-row"); nameRow.append(el("span", "ib-l", w.iconName), name)
+    const color = el("input", "ib-color")
+    color.type = "color"
+    color.value = /^#[0-9a-f]{6}$/i.test(b.color) ? b.color : "#6366f1"
+    color.addEventListener("change", () => setCustom(id, { color: color.value }))
+    const colorRow = el("label", "ib-row"); colorRow.append(el("span", "ib-l", w.iconColor), color)
+    const file = el("input"); file.type = "file"; file.accept = "image/png,image/jpeg,image/webp,image/gif,image/svg+xml"; file.hidden = true
+    file.addEventListener("change", async () => {
+      const f = file.files?.[0]
+      if (!f) return
+      try { setCustom(id, { icon: await shrink(f) }) } catch {}
+    })
+    const up = el("button", "ib-btn", w.iconUpload); up.type = "button"
+    up.addEventListener("click", () => file.click())
+    const reset = el("button", "ib-btn", w.iconReset); reset.type = "button"
+    reset.disabled = !view.custom[id]
+    reset.addEventListener("click", () => { delete view.custom[id]; setCustom(id, {}) })
+    const done = el("button", "ib-btn primary", w.iconDone); done.type = "button"
+    done.addEventListener("click", closeIconEdit)
+    const acts = el("div", "ib-acts"); acts.append(up, file, reset, done)
+    const grid = el("div", "ib-grid")
+    for (const f of builtinIcons) {
+      const btn = el("button", "ib-ic" + (b.icon === f ? " on" : ""))
+      btn.type = "button"; btn.title = f.replace(/\.\w+$/, "")
+      btn.append(I.mark({ icon: f, name: f, color: "#888" }, 22))
+      btn.addEventListener("click", () => setCustom(id, { icon: f }))
+      grid.append(btn)
+    }
+    iconBox.replaceChildren(head, nameRow, colorRow, el("div", "ib-l", w.iconBuiltin), grid, acts)
+  }
+  function editIcon(id, anchor) {
+    if (!id) return
+    iconAgent = id
+    iconBox.hidden = false
+    renderIconEdit()
+    const r = anchor.getBoundingClientRect(), bw = iconBox.offsetWidth, bh = iconBox.offsetHeight
+    iconBox.style.left = Math.max(8, Math.min(innerWidth - bw - 8, r.left - bw + r.width)) + "px"
+    iconBox.style.top = Math.max(8, Math.min(innerHeight - bh - 8, r.bottom + 6)) + "px"
+  }
+  function closeIconEdit() { iconBox.hidden = true; iconAgent = "" }
 
   // saving restarts the plugin's host (magpie's options do), so a change
   // waits until it has been left alone a moment, and only a real change is
@@ -802,7 +1128,8 @@
       ...opts, mode: view.mode, dim: view.dim, demo: view.demo, showDone: view.showDone, hideAfter: view.hideAfter,
       text: textOn(), agents: view.agents.slice(), showSub: view.showSub, showIdle: view.showIdle,
       side: view.side, sideV: 2, lang: manualLang, scene: view.scene, quality: view.quality,
-      cleared: { ...view.cleared },
+      cleared: { ...view.cleared }, icons: { ...view.custom },
+      focus: view.focus, muted: { projects: view.muted.projects.slice(), agents: view.muted.agents.slice() }, inboxV: 1,
     }
   }
   function save() {
@@ -877,6 +1204,7 @@
   menu.addEventListener("click", (e) => e.stopPropagation())
   todayMenu.addEventListener("click", (e) => e.stopPropagation())
   document.addEventListener("click", (e) => {
+    if (!iconBox.hidden && !iconBox.contains(e.target)) closeIconEdit()
     if (menu.contains(e.target) || todayMenu.contains(e.target)) return
     if (e.target === $("settingsBtn") || e.target === $("todayBtn")) return
     closeMenus()
@@ -973,7 +1301,7 @@
   })
   $("pip").addEventListener("click", () => {
     if (floatHome) return closeFloat()
-    if (view.mode !== "office") setMode("office")
+    if (!showsStage()) setMode("office")
     openFloat()
   })
 
@@ -986,13 +1314,14 @@
   }).observe($("stage"))
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape") return
+    if (!iconBox.hidden) return closeIconEdit()
     if (!menu.hidden || !todayMenu.hidden) return closeMenus()
     if (state.open) return close()
     if (floatHome) closeFloat()
   })
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) scene.stop()
-    else if (view.mode === "office") scene.start()
+    else if (showsStage()) scene.start()
   })
   magpie.onTheme((th) => {
     themeLang = th.lang

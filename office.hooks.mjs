@@ -15,8 +15,8 @@
 // It writes what it knows to page/live.js, beside the page, which the page
 // loads again every second (the page has no network; its own files it may
 // load). Only what changed is written. Nothing leaves this computer.
-import { mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs"
-import { dirname, join, resolve } from "node:path"
+import { mkdirSync, readFileSync, realpathSync, renameSync, statSync, writeFileSync } from "node:fs"
+import { basename, dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { createTracker } from "./lib/track.mjs"
 import { createScanner } from "./lib/scan.mjs"
@@ -59,10 +59,57 @@ function track(opts) {
   return tracker
 }
 
+// the project a folder belongs to: its git repository, so a worktree or a
+// subfolder joins the checkout it came from. The name is the origin
+// remote's, else the main checkout's folder (its parent's when that folder
+// is only a branch name). A folder outside git keeps its own name.
+const repos = new Map()
+function originName(gitdir) {
+  try {
+    const m = /\[remote "origin"\][^[]*?url\s*=\s*(\S+)/.exec(readFileSync(join(gitdir, "config"), "utf8"))
+    return m ? m[1].replace(/\.git$/, "").split(/[\\/:]/).filter(Boolean).pop() || "" : ""
+  } catch { return "" }
+}
+function repoOf(cwd) {
+  if (!cwd) return ""
+  if (repos.has(cwd)) return repos.get(cwd)
+  let name = ""
+  for (let dir = cwd, i = 0; i < 16; i++) {
+    const dot = join(dir, ".git")
+    let st = null
+    try { st = statSync(dot) } catch {}
+    if (st) {
+      let common = dot
+      if (st.isFile()) {
+        try {
+          const m = /^gitdir:\s*(.+)$/m.exec(readFileSync(dot, "utf8"))
+          if (m) {
+            const g = resolve(dir, m[1].trim())
+            common = /[\\/]worktrees[\\/][^\\/]+$/.test(g) ? dirname(dirname(g)) : g
+          }
+        } catch {}
+      }
+      const top = basename(common) === ".git" ? dirname(common) : dir
+      name = originName(common) || (/^(main|master|trunk|dev)$/i.test(basename(top)) ? basename(dirname(top)).replace(/-worktrees?$/, "") : basename(top))
+      break
+    }
+    const up = dirname(dir)
+    if (up === dir) break
+    dir = up
+  }
+  repos.set(cwd, name)
+  return name
+}
+
 // a session as the page wants it, from the agent's own files
 function fromFiles(s, text) {
+  const role = s.officeRole || (s.agent === "codex" && /(?:^|\/)项目\/游戏(?:\/|$)/.test(s.cwd || "")
+    ? ({ "断层·关卡": "duanceng_levels", "断层·战斗": "duanceng_combat", "断层·表现": "duanceng_visuals", "断层·测试": "duanceng_qa" })[s.title]
+    : "")
   return {
     key: s.key, source: "files", agent: s.agent, session: s.id, cwd: s.cwd, project: s.project,
+    repo: repoOf(s.cwd),
+    ...(role ? { officeRole: role } : {}),
     // with text off the title falls back to the folder and the step to the
     // tool's name: a prompt and a command line can both carry secrets
     title: text ? (s.title || s.project || "") : (s.project || ""),
@@ -76,6 +123,10 @@ function fromFiles(s, text) {
     messages: text && Array.isArray(s.messages) ? s.messages.slice(-8) : [],
     tokensToday: Number(s.tokensToday) || 0, turnsToday: Number(s.turnsToday) || 0,
     context: Number(s.context) || 0, contextWindow: Number(s.contextWindow) || 0,
+    // the galaxy: tool names and timings only, never their arguments
+    steps: Array.isArray(s.steps) ? s.steps.map((x) => [x.n, x.at, x.ms]) : [],
+    stepCount: Number(s.stepCount) || 0, loops: Number(s.loops) || 0,
+    bg: Array.isArray(s.bg) ? s.bg.slice() : [],
   }
 }
 

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-label="断层·测试">
+  <g id="hangar">
+    <rect x="1" y="1" width="62" height="62" rx="13" fill="#121f20" stroke="#536960" stroke-width="2"/>
+    <path d="M8 24 22 10h20l14 14v16L42 54H22L8 40z" fill="#20312f" stroke="#354c45"/>
+    <path d="M11 18v-6h7m28 40h7v-6" fill="none" stroke="#8baf75" stroke-width="2"/>
+  </g>
+  <path d="m32 15 14 6v11c0 8-7 14-14 17-7-3-14-9-14-17V21z" fill="none" stroke="#edf9d7" stroke-width="3.5" stroke-linejoin="round"/><path d="m24 32 6 6 11-13" fill="none" stroke="#c3f380" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

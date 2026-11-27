@@ -271,3 +271,67 @@ tr.group:hover td { background: var(--bg); }
 .pop .msg.assistant { background: rgba(16, 185, 129, .10); }
 .pop .pf { flex-wrap: wrap; }
 .pop .pm { flex: 1 1 120px; }
+
+/* an agent's own icon, colour and name: opened from the panel's mark or the legend */
+.pmk { border: 0; padding: 2px; margin: -2px; background: none; border-radius: 6px; cursor: pointer; }
+.pmk:hover { background: var(--card); box-shadow: 0 0 0 1px var(--line); }
+button.lg { border: 0; background: none; padding: 0; cursor: pointer; }
+button.lg:hover { text-decoration: underline; }
+.iconbox { width: 300px; display: flex; flex-direction: column; gap: 8px; padding: 12px; }
+.ib-head { display: flex; align-items: center; gap: 10px; }
+.ib-head .mark { border-radius: 9px; }
+.ib-title { font-weight: 700; font-size: 14px; }
+.ib-row { display: flex; align-items: center; gap: 8px; }
+.ib-l { color: var(--muted); font-size: 12px; min-width: 52px; }
+.ib-name { flex: 1; min-width: 0; padding: 5px 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--card); color: var(--fg); font: inherit; }
+.ib-color { width: 40px; height: 26px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: none; cursor: pointer; }
+.ib-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; max-height: 150px; overflow: auto; padding: 2px; }
+.ib-ic { display: flex; align-items: center; justify-content: center; aspect-ratio: 1; border: 1px solid transparent; border-radius: 7px; background: var(--card); cursor: pointer; padding: 0; }
+.ib-ic:hover { border-color: var(--line); }
+.ib-ic.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.ib-acts { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
+.ib-btn { padding: 5px 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--card); cursor: pointer; font-size: 12px; }
+.ib-btn:disabled { opacity: .45; cursor: default; }
+.ib-btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+/* the inbox: what needs you, then what finished and waits for one look;
+   what still works is a row of chips. Buttons reuse .ib-btn. */
+.inbox { flex: 1; min-height: 0; overflow: auto; padding: 14px 2px 6px; }
+.ix-projects { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 16px; }
+.ix-pj { display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg); color: var(--fg); font-size: 13px; cursor: pointer; }
+.ix-pj:hover { border-color: var(--muted); }
+.ix-pj[aria-pressed="true"] { background: #1f1f22; border-color: #1f1f22; color: #fff; }
+.ix-pj > i { width: 7px; height: 7px; border-radius: 50%; background: var(--wait); }
+.ix-pj .n { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.ix-pj[aria-pressed="true"] .n { color: rgba(255, 255, 255, .7); }
+.ix-tip { color: var(--muted); font-size: 12px; margin-left: 4px; }
+.ix-body { display: flex; flex-direction: column; gap: 18px; max-width: 920px; }
+.ix-sec { display: flex; flex-direction: column; gap: 8px; }
+.ix-h { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; font-weight: 600; color: var(--muted); }
+.ix-h > i { width: 8px; height: 8px; border-radius: 50%; }
+.ix-h b { color: var(--fg); font-variant-numeric: tabular-nums; }
+.ix-h .grow, .ix-fold .grow { flex: 1; }
+.ix-card { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
+.ix-card.need { border-color: rgba(245, 158, 11, .6); }
+.ix-card .ib-btn:not(.primary) { background: var(--bg); }
+.ix-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 12px; color: var(--muted); }
+.ix-meta .who { display: inline-flex; align-items: center; gap: 6px; color: var(--fg); font-weight: 600; }
+.ix-meta .where { font-family: var(--mono); }
+.ix-meta .when { margin-left: auto; }
+.ix-title { border: 0; background: none; padding: 0; text-align: left; font-size: 14.5px; font-weight: 600; color: var(--fg); cursor: pointer; overflow-wrap: anywhere; }
+.ix-title:hover { text-decoration: underline; }
+.ix-text { color: var(--muted); font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.ix-acts, .ix-mute, .ix-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.ix-mute { padding-top: 2px; }
+.ix-fold { display: flex; align-items: center; gap: 8px; width: 100%; padding: 9px 12px; border: 1px dashed var(--line); border-radius: 10px; background: none; color: var(--muted); font-size: 13px; text-align: left; cursor: pointer; }
+.ix-fold:hover { border-color: var(--muted); }
+.ix-fold .warn { color: var(--wait); font-weight: 600; }
+.ix-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 300px; padding: 4px 10px 4px 6px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg); font-size: 12.5px; cursor: pointer; }
+.ix-chip:hover { border-color: var(--muted); }
+.ix-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ix-chip > i { flex: none; width: 7px; height: 7px; border-radius: 50%; }
+.ix-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; color: var(--muted); font-size: 13px; }
+.ix-empty { padding: 22px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); text-align: center; }
+.ix-empty b { display: block; margin-bottom: 4px; font-size: 15px; color: var(--fg); }
+.ix-empty span { color: var(--muted); }
+.ix-pj:focus-visible, .ix-title:focus-visible, .ix-fold:focus-visible, .ix-chip:focus-visible, .ix-card .ib-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

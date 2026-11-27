@@ -10,7 +10,7 @@
     s.style.width = s.style.height = size + "px"
     if (brand.icon) {
       const img = document.createElement("img")
-      img.src = "icons/" + brand.icon
+      img.src = /^data:image\//.test(brand.icon) ? brand.icon : "icons/" + brand.icon
       img.alt = ""
       img.width = img.height = size
       img.decoding = "async"

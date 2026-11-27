@@ -14,7 +14,7 @@
   const TEXT = {
     en: {
       title: "What are my agents doing", needYou: "Need you", working: "Working", doneN: "Done", finished: "Finished",
-      office: "Office", list: "List", pip: "Picture in picture", settings: "Settings",
+      office: "Office", list: "List", iconEdit: "Edit icon", iconName: "Name", iconUpload: "Upload image", iconColor: "Colour", iconReset: "Reset", iconDone: "Done", iconBuiltin: "Built-in icons", galaxy: "Galaxy", pip: "Picture in picture", settings: "Settings",
       thinking: "Thinking", executing: "Running tools", replying: "Replying", waiting: "Waiting for you",
       done: "Done", error: "Error", stopped: "Stopped", idle: "Idle",
       approval: "Waiting for your approval", ask: "Asked you something",
@@ -43,7 +43,7 @@
     },
     "zh-CN": {
       title: "我的 Agent 在干嘛", needYou: "需要你", working: "工作中", doneN: "已完成", finished: "已结束",
-      office: "办公室", list: "列表", pip: "画中画", settings: "设置",
+      office: "办公室", list: "列表", iconEdit: "修改图标", iconName: "显示名", iconUpload: "上传图片", iconColor: "颜色", iconReset: "恢复默认", iconDone: "完成", iconBuiltin: "内置图标", galaxy: "星系", pip: "画中画", settings: "设置",
       thinking: "思考中", executing: "执行中", replying: "回复中", waiting: "等你回应",
       done: "已完成", error: "错误", stopped: "已中断", idle: "摸鱼中",
       approval: "等你批准", ask: "在问你问题",
@@ -72,7 +72,7 @@
     },
     "zh-TW": {
       title: "我的 Agent 在幹嘛", needYou: "需要你", working: "工作中", doneN: "已完成", finished: "已結束",
-      office: "辦公室", list: "列表", pip: "子母畫面", settings: "設定",
+      office: "辦公室", list: "列表", iconEdit: "修改圖示", iconName: "顯示名稱", iconUpload: "上傳圖片", iconColor: "顏色", iconReset: "恢復預設", iconDone: "完成", iconBuiltin: "內建圖示", galaxy: "星系", pip: "子母畫面", settings: "設定",
       thinking: "思考中", executing: "執行中", replying: "回覆中", waiting: "等你回應",
       done: "已完成", error: "錯誤", stopped: "已中斷", idle: "摸魚中",
       approval: "等你批准", ask: "在問你問題",
@@ -101,7 +101,7 @@
     },
     ja: {
       title: "エージェントは何してる？", needYou: "要対応", working: "作業中", doneN: "完了", finished: "終了",
-      office: "オフィス", list: "リスト", pip: "ピクチャーインピクチャー", settings: "設定",
+      office: "オフィス", list: "リスト", iconEdit: "アイコンを変更", iconName: "表示名", iconUpload: "画像をアップロード", iconColor: "色", iconReset: "元に戻す", iconDone: "完了", iconBuiltin: "内蔵アイコン", galaxy: "銀河", pip: "ピクチャーインピクチャー", settings: "設定",
       thinking: "考え中", executing: "ツール実行中", replying: "返信中", waiting: "あなた待ち",
       done: "完了", error: "エラー", stopped: "中断", idle: "待機中",
       approval: "承認待ち", ask: "質問があります",
@@ -130,7 +130,7 @@
     },
     ko: {
       title: "내 에이전트는 뭐 하는 중?", needYou: "확인 필요", working: "작업 중", doneN: "완료", finished: "종료",
-      office: "사무실", list: "목록", pip: "화면 속 화면", settings: "설정",
+      office: "사무실", list: "목록", iconEdit: "아이콘 변경", iconName: "표시 이름", iconUpload: "이미지 업로드", iconColor: "색상", iconReset: "기본값으로", iconDone: "완료", iconBuiltin: "기본 아이콘", galaxy: "은하", pip: "화면 속 화면", settings: "설정",
       thinking: "생각 중", executing: "도구 실행 중", replying: "답변 작성 중", waiting: "응답 대기",
       done: "완료", error: "오류", stopped: "중단됨", idle: "대기",
       approval: "승인 대기 중", ask: "질문이 있습니다",
@@ -159,7 +159,7 @@
     },
     es: {
       title: "¿Qué hacen mis agentes?", needYou: "Te necesitan", working: "Trabajando", doneN: "Hecho", finished: "Terminados",
-      office: "Oficina", list: "Lista", pip: "Imagen en imagen", settings: "Ajustes",
+      office: "Oficina", list: "Lista", iconEdit: "Cambiar icono", iconName: "Nombre", iconUpload: "Subir imagen", iconColor: "Color", iconReset: "Restablecer", iconDone: "Listo", iconBuiltin: "Iconos incluidos", galaxy: "Galaxia", pip: "Imagen en imagen", settings: "Ajustes",
       thinking: "Pensando", executing: "Ejecutando herramientas", replying: "Respondiendo", waiting: "Esperándote",
       done: "Hecho", error: "Error", stopped: "Detenido", idle: "Inactivo",
       approval: "Esperando tu aprobación", ask: "Te ha preguntado algo",
@@ -188,7 +188,7 @@
     },
     fr: {
       title: "Que font mes agents ?", needYou: "Besoin de vous", working: "Au travail", doneN: "Terminé", finished: "Terminés",
-      office: "Bureau", list: "Liste", pip: "Image dans l'image", settings: "Réglages",
+      office: "Bureau", list: "Liste", iconEdit: "Changer l'icône", iconName: "Nom", iconUpload: "Importer une image", iconColor: "Couleur", iconReset: "Réinitialiser", iconDone: "OK", iconBuiltin: "Icônes intégrées", galaxy: "Galaxie", pip: "Image dans l'image", settings: "Réglages",
       thinking: "Réfléchit", executing: "Exécute des outils", replying: "Rédige", waiting: "Vous attend",
       done: "Terminé", error: "Erreur", stopped: "Arrêté", idle: "Inactif",
       approval: "En attente de votre accord", ask: "Vous a posé une question",
@@ -217,7 +217,7 @@
     },
     de: {
       title: "Was machen meine Agents?", needYou: "Braucht dich", working: "Arbeitet", doneN: "Fertig", finished: "Beendet",
-      office: "Büro", list: "Liste", pip: "Bild im Bild", settings: "Einstellungen",
+      office: "Büro", list: "Liste", iconEdit: "Symbol ändern", iconName: "Name", iconUpload: "Bild hochladen", iconColor: "Farbe", iconReset: "Zurücksetzen", iconDone: "Fertig", iconBuiltin: "Eingebaute Symbole", galaxy: "Galaxie", pip: "Bild im Bild", settings: "Einstellungen",
       thinking: "Denkt nach", executing: "Führt Tools aus", replying: "Schreibt Antwort", waiting: "Wartet auf dich",
       done: "Fertig", error: "Fehler", stopped: "Angehalten", idle: "Inaktiv",
       approval: "Wartet auf deine Freigabe", ask: "Hat dich etwas gefragt",
@@ -246,7 +246,7 @@
     },
     pt: {
       title: "O que meus agentes estão fazendo?", needYou: "Precisam de você", working: "Trabalhando", doneN: "Concluído", finished: "Concluídos",
-      office: "Escritório", list: "Lista", pip: "Imagem em imagem", settings: "Configurações",
+      office: "Escritório", list: "Lista", iconEdit: "Alterar ícone", iconName: "Nome", iconUpload: "Enviar imagem", iconColor: "Cor", iconReset: "Restaurar", iconDone: "Concluir", iconBuiltin: "Ícones incluídos", galaxy: "Galáxia", pip: "Imagem em imagem", settings: "Configurações",
       thinking: "Pensando", executing: "Executando ferramentas", replying: "Escrevendo", waiting: "Esperando você",
       done: "Concluído", error: "Erro", stopped: "Parado", idle: "Ocioso",
       approval: "Aguardando sua aprovação", ask: "Perguntou algo a você",
@@ -449,6 +449,37 @@
 }
   const EXTRA_KEYS = ["sceneOffice", "sceneStation", "sceneCafe", "sceneCastle", "scenePirate", "sceneGraveyard", "qLow", "qMedium", "qHigh", "webglFallback", "you", "venueReading", "venueArcade", "venueMeeting", "venuePingpong", "venueCoffee", "stationSign"]
   for (const [code, values] of Object.entries(EXTRA_TEXT)) EXTRA_KEYS.forEach((key, i) => { TEXT[code][key] = values[i] })
+  // the inbox's words; a language without its own uses English
+  const INBOX_TEXT = {
+    en: {
+      inbox: "Inbox", toReview: "To review", inboxReview: "Finished · take a look", inboxWorking: "Working · no need to watch",
+      inboxOlder: "{n} finished earlier", archiveAll: "Archive all", seenAll: "Mark all seen", seen: "Seen", openIt: "Open",
+      dismissIt: "Remove", muteMore: "Mute…", muteProject: "Mute project {n}", muteAgent: "Mute {n}",
+      mutedHead: "Muted · {n}", unmute: "Unmute", allProjects: "All projects",
+      otherProjects: "Other projects · {n}", otherNeed: "{n} need you", show: "Show", hide: "Hide",
+      inboxEmpty: "Nothing needs you right now.", inboxEmptyWork: "{n} agents are working. No need to watch.",
+      noProject: "No project", focusTip: "Today's focus: other projects fold away until you open them",
+    },
+    "zh-CN": {
+      inbox: "收件箱", toReview: "待你看", inboxReview: "做完了，等你看一眼", inboxWorking: "在干活，不用盯",
+      inboxOlder: "更早完成的 {n} 个", archiveAll: "全部归档", seenAll: "全部看过", seen: "看过了", openIt: "打开",
+      dismissIt: "移出", muteMore: "静音…", muteProject: "静音项目 {n}", muteAgent: "静音 {n}",
+      mutedHead: "已静音 · {n}", unmute: "取消静音", allProjects: "全部项目",
+      otherProjects: "其他项目 · {n} 件", otherNeed: "其中 {n} 件需要你", show: "展开", hide: "收起",
+      inboxEmpty: "现在没有要你处理的事。", inboxEmptyWork: "{n} 个 Agent 在干活，不用盯着。",
+      noProject: "无项目", focusTip: "今日焦点：其他项目先收起来，点开再看",
+    },
+    "zh-TW": {
+      inbox: "收件匣", toReview: "待你看", inboxReview: "做完了，等你看一眼", inboxWorking: "在幹活，不用盯",
+      inboxOlder: "更早完成的 {n} 個", archiveAll: "全部封存", seenAll: "全部看過", seen: "看過了", openIt: "打開",
+      dismissIt: "移出", muteMore: "靜音…", muteProject: "靜音專案 {n}", muteAgent: "靜音 {n}",
+      mutedHead: "已靜音 · {n}", unmute: "取消靜音", allProjects: "全部專案",
+      otherProjects: "其他專案 · {n} 件", otherNeed: "其中 {n} 件需要你", show: "展開", hide: "收起",
+      inboxEmpty: "現在沒有要你處理的事。", inboxEmptyWork: "{n} 個 Agent 在幹活，不用盯著。",
+      noProject: "無專案", focusTip: "今日焦點：其他專案先收起來，點開再看",
+    },
+  }
+  for (const code of Object.keys(TEXT)) Object.assign(TEXT[code], INBOX_TEXT.en, INBOX_TEXT[code] || {})
   const LANGS = ["en", "zh-CN", "zh-TW", "ja", "ko", "es", "fr", "de", "pt"]
   const LANG_NAMES = {
     en: "English", "zh-CN": "简体中文", "zh-TW": "繁體中文", ja: "日本語", ko: "한국어",
@@ -535,12 +566,36 @@
   }
 
   // an agent as magpie names it, with its own icon (page/agents.js)
+  // the person's own changes (AgentOfficeCustom, set by the page from its
+  // options) win over magpie's: an icon file or uploaded picture, a colour, a name
   function brand(agent) {
     const all = globalThis.AgentOfficeAgents || {}
     const id = String(agent || "agent")
     const a = all[id] || all[id.replace(/-cli$/, "")] || null
-    const color = a?.color || `hsl(${hash(id) % 360} 55% 45%)`
-    return { id, name: a?.name || id, icon: a?.icon || "", color }
+    const own = (globalThis.AgentOfficeCustom || {})[id] || null
+    const color = own?.color || a?.color || `hsl(${hash(id) % 360} 55% 45%)`
+    const icon = own?.icon || a?.icon || ""
+    const name = own?.name || a?.name || id
+    return { id, name, icon, color, sig: `${hash(icon)}|${color}|${name}`, custom: !!own }
+  }
+
+  // what an options blob may say about icons, kept to its safe shape:
+  // { [agent id]: { icon?: file in page/icons | small data: image, color?: #rrggbb, name? } }
+  const ICON_FILE = /^[\w.-]+\.(svg|png|jpe?g|webp)$/i
+  const ICON_DATA = /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/
+  const ICON_DATA_MAX = 120000
+  function cleanCustom(raw) {
+    const out = {}
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out
+    for (const [id, v] of Object.entries(raw)) {
+      if (!/^[\w.:@-]{1,80}$/.test(id) || !v || typeof v !== "object") continue
+      const e = {}
+      if (typeof v.icon === "string" && (ICON_FILE.test(v.icon) || (v.icon.length <= ICON_DATA_MAX && ICON_DATA.test(v.icon)))) e.icon = v.icon
+      if (typeof v.color === "string" && /^#[0-9a-f]{6}$/i.test(v.color)) e.color = v.color.toLowerCase()
+      if (typeof v.name === "string" && v.name.trim()) e.name = v.name.trim().slice(0, 40)
+      if (Object.keys(e).length) out[id] = e
+    }
+    return out
   }
 
   // { status, sub }: status one of STATUSES; sub says more (approval, ask,
@@ -666,6 +721,13 @@
   }
 
   // the agents to draw: [{ key, agent, brand, title, status, sub, at, … }]
+  const codexProfiles = new Map([["飞书 Agent", "feishu-codex"], ["飞书修改 Agent", "feishu-coding"]])
+  const gameRoles = ["duanceng_levels", "duanceng_combat", "duanceng_visuals", "duanceng_qa"]
+  function gameRole(s) {
+    if (gameRoles.includes(s.officeRole)) return s.officeRole
+    if (!/(?:^|\/)项目\/游戏(?:\/|$)/.test(s.cwd || "")) return ""
+    return gameRoles.find(id => globalThis.AgentOfficeAgents?.[id]?.name === s.title) || ""
+  }
   function agents(snap, now, opts = {}) {
     const o = { ...DEFAULTS, ...opts }
     const hide = HIDE[o.hideAfter] ?? HIDE["6h"]
@@ -674,7 +736,8 @@
     const out = []
     for (const s of Array.isArray(snap?.sessions) ? snap.sessions : []) {
       if (!s || typeof s.key !== "string") continue
-      if (picked.length && !picked.includes(s.agent)) continue
+      const displayAgent = (s.agent === "codex" && codexProfiles.get(s.profile)) || s.agent
+      if (picked.length && !picked.includes(displayAgent)) continue
       const subagent = !!(s.subagent || s.isSubagent || (s.parent && s.parent !== s.key))
       if (subagent && o.showSub === false) continue
       const { status: st, sub } = state(s, now, o)
@@ -686,16 +749,22 @@
       if (c && at <= c && clearable(st, sub)) continue
       const idle = st === "done" && quiet > IDLE_MS
       if (idle && o.showIdle === false) continue
-      const b = brand(s.agent)
+      const b = brand(displayAgent === "codex" ? gameRole(s) || displayAgent : displayAgent)
+      // the project is the git repository when the host found one, so a
+      // worktree or a subfolder joins its checkout
+      const repo = s.repo || s.project || ""
+      const mute = o.muted && typeof o.muted === "object" ? o.muted : {}
+      const muted = (Array.isArray(mute.projects) && mute.projects.includes(repo)) || (Array.isArray(mute.agents) && mute.agents.includes(displayAgent))
       // how long the current step has gone on
       const since = s.pendingSince ? now - s.pendingSince : quiet
       out.push({
-        key: s.key, agent: s.agent, brand: b, session: s.session || "", status: st, sub, source: s.source || "gateway",
+        key: s.key, agent: displayAgent, brand: b, session: s.session || "", status: st, sub, source: s.source || "gateway",
         idle,
         subagent,
         parent: s.parent || "",
         profile: s.profile || "",
         title: s.title || s.project || b.name, project: s.project || "", cwd: s.cwd || "",
+        repo, muted,
         query: s.query || "", step: s.step || s.last?.step || "", reply: s.reply || s.last?.text || "", error: s.error || "",
         model: s.model || "", at, since, started: s.started || at, turns: s.turns || 0,
         turnsToday: s.turnsToday,
@@ -707,6 +776,12 @@
         private: s.private === true,
         noProgress: sub === "noprog" || sub === "stuck",
         resume: resume(s), seed: hash(s.key),
+        // the galaxy: [[tool name, at, ms]…], how many tool calls and model
+        // calls in all, and when each background shell started
+        steps: Array.isArray(s.steps) ? s.steps.filter((x) => Array.isArray(x)) : [],
+        stepCount: num(s.stepCount) || (Array.isArray(s.steps) ? s.steps.length : 0),
+        loops: num(s.loops),
+        bg: Array.isArray(s.bg) ? s.bg.filter((x) => Number.isFinite(x)) : [],
       })
     }
     return out
@@ -742,6 +817,39 @@
     }))
   }
 
+  // The inbox: what needs you first, then what finished in the last day and
+  // waits for a look; what still works is only counted. With a focus
+  // project, the other projects' sessions that need a look fold into
+  // `other`. Subagents report through their parent, so they stay out.
+  const REVIEW_MS = 24 * 3600e3
+  function inbox(list, opts = {}) {
+    const now = opts.now ?? Date.now()
+    const focus = opts.focus || ""
+    const out = { need: [], review: [], older: [], working: [], other: [], projects: [] }
+    const projects = new Map()
+    for (const a of list) {
+      if (a.subagent || a.muted) continue
+      const kind = a.status === "waiting" || a.status === "error" ? "need"
+        : a.status === "done" ? (now - a.at <= REVIEW_MS ? "review" : "older")
+          : "working"
+      const name = a.repo || a.project || ""
+      const p = projects.get(name) || { name, need: 0, review: 0, working: 0, at: 0 }
+      if (kind !== "older") p[kind]++
+      p.at = Math.max(p.at, a.at)
+      projects.set(name, p)
+      if (focus && name !== focus && (kind === "need" || kind === "review")) out.other.push(a)
+      else out[kind].push(a)
+    }
+    for (const k of ["need", "review", "older", "working", "other"]) out[k].sort((a, b) => b.at - a.at)
+    out.projects = [...projects.values()]
+      .filter((p) => p.name && (p.need || p.review || p.working || p.name === focus))
+      .sort((a, b) => (b.need + b.review) - (a.need + a.review) || b.at - a.at)
+    if (focus && !projects.has(focus)) out.projects.unshift({ name: focus, need: 0, review: 0, working: 0, at: 0 })
+    out.needAll = out.need.length + out.other.filter((a) => a.status !== "done").length
+    out.reviewAll = out.review.length + out.other.filter((a) => a.status === "done").length
+    return out
+  }
+
   // Today's turns and tokens, per agent and per folder, plus each session's
   // context fullness. Sessions without the fields simply don't contribute.
   function today(list) {
@@ -761,7 +869,7 @@
         turns += at
         tokens += ak
         const id = a.agent || a.brand?.id || "agent"
-        const row = byAgent[id] || (byAgent[id] = { agent: id, name: a.brand?.name || id, turns: 0, tokens: 0 })
+        const row = byAgent[id] || (byAgent[id] = { agent: id, name: brand(id).name, turns: 0, tokens: 0 })
         row.turns += at
         row.tokens += ak
         const project = a.project || a.brand?.name || id
@@ -849,7 +957,22 @@
       ],
       ...extra,
     })
-    return { v: 2, written: now, text: true, demo: true, sessions: [
+    // a made-up tool history, the same for a session every time
+    const TOOLS = ["Read", "Bash", "Edit", "Grep", "Read", "Write", "Bash", "Glob", "Edit", "WebFetch"]
+    const history = (seed, count, end, open) => {
+      let r = seed >>> 0
+      const rand = () => ((r = (r * 1664525 + 1013904223) >>> 0) / 4294967296)
+      const out = []
+      let at = end - count * 9000
+      for (let i = 0; i < count; i++) {
+        const ms = Math.round(200 * Math.pow(400, rand()))
+        out.push([TOOLS[Math.floor(rand() * TOOLS.length)], at, open && i === count - 1 ? 0 : ms])
+        at += ms + 1500 + Math.round(rand() * 6000)
+      }
+      return out
+    }
+    const G = (n, end, open, loops) => ({ steps: history(hash(String(n) + end), Math.min(n, 240), now - end, open), stepCount: n, loops })
+    const snap = { v: 2, written: now, text: true, demo: true, sessions: [
       S("codex", "demo-1", "/Users/me/blog", "封面图", "用 punk skill 生成文章封面", "gpt-6-astra", "done",
         { touched: now - 28 * m, updated: now - 28 * m, step: "image_gen · cover.png", reply: "已用内置生图完成「方块世界」封面，PNG · 1600×900，放进 assets/cover.png。",
           turnsToday: 3, tokensToday: 18200, context: 96000,
@@ -882,14 +1005,19 @@
       S("codex", "demo-7", "/Users/me/app", "支付接入", "接入 Stripe 订阅", "gpt-6.1-terra", "error",
         { touched: now - 6 * m, error: "429: usage limit reached", step: "exec · npm run test:e2e", turnsToday: 1, tokensToday: 1200, context: 88000 }),
     ] }
+    const extra = [[68, 28 * m, false, 41], [240, 0, true, 147], [46, 2 * m, false, 27], [9, 40000, false, 5], [22, 0, false, 19], [31, 40 * m, false, 22], [14, 6 * m, false, 8]]
+    snap.sessions.forEach((x, i) => Object.assign(x, G(...extra[i])))
+    // a background shell on the busy one
+    snap.sessions[1].bg = [now - 70e3]
+    return snap
   }
 
   globalThis.AgentOfficeModel = {
     TEXT, LANGS, LANG_NAMES, STATUSES, COLORS, DEFAULTS, HIDE, GROUPS, clearable,
     NOPROGRESS_MS, STUCK_MS, IDLE_MS,
-    text, normalizeLang, scriptLang, detectLang, sample, fill, hash, brand,
+    text, normalizeLang, scriptLang, detectLang, sample, fill, hash, brand, cleanCustom,
     state, status, ago, duration, resume,
-    context, fmtTokens, today, agents, counts, sorted, groups,
+    context, fmtTokens, today, agents, counts, sorted, groups, inbox, REVIEW_MS,
     demo, merge, redact, layoutTags,
   }
 })()

@@ -4,15 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Agent Office</title>
-<link rel="stylesheet" href="style.css?v=284374c66e69">
+<link rel="stylesheet" href="style.css?v=a92ad481c662">
 <script src="_magpie/bridge.js"></script>
-<script src="agents.js?v=d958111cd669"></script>
-<script src="model.js?v=691ef399f1c8"></script>
-<script src="icons.js?v=e918b44d46c2"></script>
+<script src="agents.js?v=898f6b175869"></script>
+<script src="model.js?v=ef9e1245b0b0"></script>
+<script src="icons.js?v=6e4e493cfbe1"></script>
 <script src="scene.js?v=b27c2e100f3a"></script>
 <script src="three.min.js?v=5b5a0ae404b6"></script>
+<script src="galaxy.js?v=c01a5cd1550c"></script>
 <script src="scene3d.js?v=f6a154f817d4"></script>
-<script src="app.js?v=744effc0b6ea" defer></script>
+<script src="app.js?v=635915c7c7e0" defer></script>
 </head>
 <body>
 <main class="card" id="card">
@@ -21,12 +22,14 @@
     <div class="counts" id="counts">
       <span class="count need"><i></i><span data-t="needYou">Need you</span> <b id="nNeed">0</b></span>
       <span class="count work"><i></i><span data-t="working">Working</span> <b id="nWork">0</b></span>
-      <span class="count done"><i></i><span data-t="doneN">Done</span> <b id="nDone">0</b></span>
+      <span class="count done"><i></i><span data-t="toReview">To review</span> <b id="nDone">0</b></span>
     </div>
   </header>
   <nav class="bar">
     <div class="seg dark" role="tablist" id="modes">
+      <button type="button" role="tab" data-mode="inbox" data-t="inbox">Inbox</button>
       <button type="button" role="tab" data-mode="office" data-t="office">Office</button>
+      <button type="button" role="tab" data-mode="galaxy" data-t="galaxy">Galaxy</button>
       <button type="button" role="tab" data-mode="list" data-t="list">List</button>
     </div>
     <div class="seg plain" role="tablist" id="dims">
@@ -87,8 +90,13 @@
   <section class="stage" id="stage">
     <canvas id="office" tabindex="0" aria-label="Agent office"></canvas>
     <canvas id="office3d" tabindex="0" aria-label="3D Agent office" hidden></canvas>
+    <canvas id="galaxy" tabindex="0" aria-label="Agent galaxy" hidden></canvas>
     <div class="tags" id="tags"></div>
     <div class="empty" id="empty" hidden></div>
+  </section>
+  <section class="inbox" id="inbox" hidden>
+    <div class="ix-projects" id="ixProjects"></div>
+    <div class="ix-body" id="ixBody"></div>
   </section>
   <section class="listview" id="listview" hidden>
     <table>

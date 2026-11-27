@@ -187,7 +187,7 @@ async function route(req) {
     }
     // UI preferences remain local to this bridge; never accept scanner paths or
     // other hook internals from a request body.
-    for (const key of ["text", "remote", "mode", "dim", "demo", "showDone", "hideAfter", "scene", "quality", "agents", "showSub", "showIdle", "side", "sideV", "cleared", "approvalAfterSec", "lang"]) {
+    for (const key of ["text", "remote", "mode", "dim", "demo", "showDone", "hideAfter", "scene", "quality", "agents", "showSub", "showIdle", "side", "sideV", "cleared", "icons", "approvalAfterSec", "lang", "focus", "muted", "inboxV"]) {
       if (Object.hasOwn(next, key)) options[key] = next[key]
     }
     hook.start({ text: options.text !== false, remote: options.remote === true })
