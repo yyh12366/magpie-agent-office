@@ -27,8 +27,8 @@
   try { opts = (await magpie.options.get()) || {} } catch {}
   const cleanIds = (v) => Array.isArray(v) ? [...new Set(v.filter((x) => typeof x === "string" && x))] : []
   const view = {
-    // the inbox opens first once; after that the saved mode wins
-    mode: Number(opts.inboxV) !== 1 ? "inbox" : ["inbox", "list", "galaxy"].includes(opts.mode) ? opts.mode : "office",
+    // the inbox view became the galaxy's own light and marks
+    mode: opts.mode === "list" || opts.mode === "galaxy" ? opts.mode : opts.mode === "inbox" ? "galaxy" : "office",
     dim: ["2d", "iso", "3d"].includes(opts.dim) ? opts.dim : "3d",
     scene: ["office", "station", "cafe", "castle", "pirate", "graveyard"].includes(opts.scene) ? opts.scene : "office",
     quality: ["low", "medium", "high"].includes(opts.quality) ? opts.quality : "medium",
@@ -47,13 +47,16 @@
     // today's focus project, and the projects and agents put out of sight
     focus: typeof opts.focus === "string" ? opts.focus : "",
     muted: { projects: cleanIds(opts.muted?.projects), agents: cleanIds(opts.muted?.agents) },
+    // the task each conversation was put in: one name, one planet
+    tasks: Object.fromEntries(Object.entries(opts.tasks && typeof opts.tasks === "object" ? opts.tasks : {})
+      .filter(([k, v]) => typeof v === "string" && v.trim()).map(([k, v]) => [k, v.trim().slice(0, 40)])),
     // the person's own icon, colour and name per agent (model.brand reads it)
     custom: M.cleanCustom(opts.icons),
   }
   globalThis.AgentOfficeCustom = view.custom
   let manualLang = opts.lang === "auto" || M.LANG_NAMES[opts.lang] ? opts.lang : "auto"
   const state = {
-    snap: null, loaded: false, all: [], list: [], muted: [], inbox: null, open: "", hover: "", showText: true,
+    snap: null, loaded: false, all: [], list: [], muted: [], att: { need: 0, review: 0 }, open: "", hover: "", showText: true,
     alerts: new Map(), alertsSeeded: false, scene3Failed: false,
   }
   let floatHome = null
@@ -91,7 +94,7 @@
     railSig = ""
     todaySig = ""
     langSelectSig = ""
-    inboxSig = ""
+    mutedSig = ""
     syncLangSelect()
     if (typeof scene2 !== "undefined") scene2.lang = lang
     if ($("optScene")) {
@@ -109,23 +112,58 @@
     }))
   }
 
-  // the agents in the office now, each once, by its own icon
-  function brandLegend() {
-    const ids = []
-    for (const a of state.list) if (!ids.includes(a.agent)) ids.push(a.agent)
-    const sig = ids.map((id) => id + ":" + M.brand(id).sig).join(",")
+  // the strip under the stage: tasks, not brands. What waits for you
+  // first, then what runs, then what finished in the last day, newest first
+  // and fading with age as in the galaxy; a click opens it. Times move by the
+  // minute, so it isn't rebuilt every second under the pointer.
+  function taskStrip() {
+    const w = t(), now = Date.now()
+    const list = M.taskList(state.list, now).filter((x) => x.att !== "old")
+    const age = (x) => Math.floor((now - x.lead.at) / 60000) * 60000
+    const sig = JSON.stringify([lang, view.focus, list.map((x) => [x.lead.key, x.name, x.att, x.lead.status, x.lead.sub, x.runs, x.lead.brand.sig, x.att === "review" ? age(x) : 0])])
     if (sig === lastLegend) return
     lastLegend = sig
-    $("brandLegend").replaceChildren(...ids.map((id) => {
-      const b = M.brand(id)
-      const e = el("button", "lg")
-      e.type = "button"
-      e.title = t().iconEdit
-      e.addEventListener("click", (ev) => { ev.stopPropagation(); editIcon(id, e) })
-      e.append(I.mark(b, 18), document.createTextNode(b.name))
-      return e
-    }))
+    if (!list.length) return $("taskStrip").replaceChildren(el("span", "strip-none", w.stripNone))
+    const more = el("button", "chip more")
+    more.type = "button"
+    more.addEventListener("click", (e) => { e.stopPropagation(); stripOpen = !stripOpen; fitStrip() })
+    $("taskStrip").replaceChildren(...list.map((x) => {
+      const a = x.lead
+      const b = el("button", "chip " + x.att)
+      b.type = "button"
+      const off = view.focus && (a.repo || a.project) !== view.focus
+      if (off) b.classList.add("off")
+      // a result fades over its day, as its planet does
+      else if (x.att === "review") b.style.opacity = String(0.5 + 0.5 * (1 - Math.min(1, Math.log1p(age(x) / 60e3) / Math.log1p(1440))))
+      b.title = [a.brand.name, label(a), a.repo || a.project, x.runs > 1 ? M.fill(w.taskRuns, x.runs) : ""].filter(Boolean).join(" · ")
+      const mark = el("span", "cs", x.att === "need" ? (a.status === "error" ? "!" : "?") : x.att === "review" ? "✓" : "")
+      const meta = x.att === "work" ? w.stripWork : x.att === "need" ? label(a) : M.ago(age(x), lang)
+      b.append(I.mark(a.brand, 16), el("span", "cn", x.name), mark, el("span", "cm", meta))
+      b.addEventListener("click", (e) => { e.stopPropagation(); open(a.key) })
+      return b
+    }), more)
+    fitStrip()
   }
+  // one line of what fits, then "More N"; a click opens the rest below it
+  let stripOpen = false
+  function fitStrip() {
+    const box = $("taskStrip"), more = box.querySelector(".more")
+    if (!more) return
+    const chips = [...box.querySelectorAll(".chip:not(.more)")]
+    const w = t()
+    box.classList.toggle("open", stripOpen)
+    for (const c of chips) c.hidden = false
+    more.hidden = true
+    if (stripOpen) { more.hidden = false; more.textContent = w.less; return }
+    if (box.scrollWidth <= box.clientWidth) return
+    // measured with the widest label, so the real one fits too
+    more.hidden = false
+    more.textContent = M.fill(w.more, chips.length)
+    let hidden = 0
+    for (let i = chips.length - 1; i >= 0 && box.scrollWidth > box.clientWidth; i--) { chips[i].hidden = true; hidden++ }
+    more.textContent = M.fill(w.more, hidden)
+  }
+  new ResizeObserver(() => fitStrip()).observe($("taskStrip"))
 
   // ---- reading live.js ---------------------------------------------------
   let loading = false
@@ -133,7 +171,8 @@
     if (loading) return
     loading = true
     const s = document.createElement("script")
-    s.src = "live.js?t=" + Date.now()
+    // the host writes it into .live/, a folder magpie's watch skips
+    s.src = ".live/live.js?t=" + Date.now()
     const done = () => { loading = false; s.remove() }
     s.onload = () => {
       const snap = globalThis.AgentOfficeLive || null
@@ -164,6 +203,7 @@
   // the galaxy: its own canvas, its own labels; the name tags stay hidden
   const office4 = $("galaxy")
   const galaxy = Galaxy ? new Galaxy(office4, { label: (a) => label(a), onFrame: () => { if (scene === galaxy && view.mode === "galaxy" && !document.hidden) place([]) } }) : null
+  galaxy?.setProject(view.focus)
   const showsStage = () => view.mode === "office" || (view.mode === "galaxy" && !!galaxy)
 
   function wants3D() { return view.mode === "office" && view.dim === "3d" && !!Scene3D && !state.scene3Failed }
@@ -302,6 +342,8 @@
       const k = scene.hit(e.offsetX, e.offsetY)
       // a click on the open dial keeps it open; outside it, back to the galaxy
       if (scene === galaxy && galaxy.focused) { if (k !== galaxy.focused) close(); return }
+      if (k === "core") return setFocus("")
+      if (String(k || "").startsWith("orbit:")) return setFocus(view.focus === k.slice(6) ? "" : k.slice(6))
       if (k) open(k)
       else close()
     })
@@ -351,6 +393,27 @@
     P.err = el("div", "perr")
     P.reply = el("div", "pr")
     P.ctx = el("div", "pctx")
+    // the task this conversation belongs to: a shared name makes one planet
+    P.task = el("label", "ptask")
+    P.taskL = el("span", "ptl")
+    P.taskIn = el("input", "ptin")
+    P.taskIn.type = "text"
+    P.taskIn.maxLength = 40
+    P.taskIn.setAttribute("list", "aoTaskNames")
+    P.taskNames = el("datalist")
+    P.taskNames.id = "aoTaskNames"
+    P.taskRuns = el("span", "ptr")
+    P.task.append(P.taskL, P.taskIn, P.taskRuns, P.taskNames)
+    P.taskIn.addEventListener("change", () => setTask(P.taskIn.dataset.key, P.taskIn.value))
+    P.taskIn.addEventListener("keydown", (e) => { if (e.key === "Enter") P.taskIn.blur() })
+    P.mutes = el("div", "pmute")
+    P.muteP = el("button", "pc")
+    P.muteP.type = "button"
+    P.muteP.addEventListener("click", (e) => { e.stopPropagation(); setMuted("projects", P.muteP.dataset.id, true) })
+    P.muteA = el("button", "pc")
+    P.muteA.type = "button"
+    P.muteA.addEventListener("click", (e) => { e.stopPropagation(); setMuted("agents", P.muteA.dataset.id, true) })
+    P.mutes.append(P.muteP, P.muteA)
     P.convoHead = el("div", "pconvo-h")
     P.msgs = el("div", "pmsgs")
     const foot = el("div", "pf")
@@ -363,7 +426,7 @@
     P.clear.addEventListener("click", (e) => { e.stopPropagation(); clearAgent(P.clear.dataset.key) })
     foot.append(P.meta, P.copy, P.clear)
     P.src = el("div", "psrc")
-    panel.replaceChildren(head, P.title, P.status, P.query, P.step, P.err, P.reply, P.ctx, P.convoHead, P.msgs, foot, P.src)
+    panel.replaceChildren(head, P.title, P.status, P.query, P.step, P.err, P.reply, P.ctx, P.task, P.convoHead, P.msgs, foot, P.mutes, P.src)
   })()
   panel.addEventListener("click", (e) => e.stopPropagation())
 
@@ -429,6 +492,23 @@
       P.copy.dataset.label = a.resume ? w.copyResume : w.copySession
       P.copy.textContent = P.copy.dataset.label
     }
+    // the task: kept while it is being typed in
+    setText(P.taskL, w.taskL)
+    P.taskIn.placeholder = w.taskTip
+    if (document.activeElement !== P.taskIn || P.taskIn.dataset.key !== a.key) P.taskIn.value = a.task || ""
+    P.taskIn.dataset.key = a.key
+    const runs = a.task ? state.list.filter((x) => x.task === a.task && !x.subagent).length : 0
+    setText(P.taskRuns, runs > 1 ? M.fill(w.taskRuns, runs) : "")
+    const names = [...new Set([...state.list, ...state.muted].map((x) => x.task).filter(Boolean))].sort()
+    if (P.taskNames.dataset.sig !== names.join("\n")) {
+      P.taskNames.dataset.sig = names.join("\n")
+      P.taskNames.replaceChildren(...names.map((n) => { const o = document.createElement("option"); o.value = n; return o }))
+    }
+    P.muteP.hidden = !a.repo
+    P.muteP.dataset.id = a.repo || ""
+    setText(P.muteP, M.fill(w.muteProject, a.repo || ""))
+    P.muteA.dataset.id = a.agent
+    setText(P.muteA, M.fill(w.muteAgent, M.brand(a.agent).name))
     P.clear.hidden = !M.clearable(a)
     P.clear.dataset.key = a.key
     setText(P.clear, w.clear)
@@ -447,7 +527,10 @@
     let any = false
     for (const key of keys) {
       const a = state.list.find((x) => x.key === key)
-      if (a && M.clearable(a)) { next[key] = a.at; any = true }
+      if (!a) continue
+      for (const x of a.task ? state.list.filter((y) => y.task === a.task) : [a]) {
+        if (M.clearable(x)) { next[x.key] = x.at; any = true }
+      }
     }
     if (!any) return
     view.cleared = next
@@ -585,190 +668,50 @@
     return state.loaded && state.snap ? t().empty : t().noFile
   }
 
-  // ---- the inbox --------------------------------------------------------
-  // what needs you, then what finished and waits for one look; what works is
-  // a row of chips. Rebuilt only when what it shows changes (times to the
-  // minute), so a button doesn't move under the pointer every second.
-  const ix = { open: { other: false, muted: false }, menu: "" }
-  let inboxSig = ""
-  const minuteAgo = (a) => M.ago(Math.floor((Date.now() - a.at) / 60000) * 60000, lang)
-  const where = (a) => [a.repo, a.project && a.project !== a.repo ? a.project : ""].filter(Boolean).join(" / ")
-  const inboxWords = (a) => a.status === "done" ? a.reply || a.step || a.query : a.error || a.reply || a.query || a.step
-  function ibtn(text, act, data = {}, primary = false) {
-    const b = el("button", "ib-btn" + (primary ? " primary" : ""), text)
-    b.type = "button"
-    b.dataset.act = act
-    Object.assign(b.dataset, data)
-    return b
-  }
-  function inboxCard(a) {
-    const w = t()
-    const need = a.status !== "done"
-    const card = el("article", "ix-card " + (need ? "need" : "review"))
-    const meta = el("div", "ix-meta")
-    const who = el("span", "who")
-    who.append(I.mark(a.brand, 16), document.createTextNode(a.brand.name))
-    const badge = el("span", "badge", label(a))
-    badge.style.setProperty("--c", M.COLORS[a.status])
-    meta.append(who)
-    if (where(a)) meta.append(el("span", "where", where(a)))
-    const when = el("span", "when", minuteAgo(a))
-    when.dataset.at = a.at
-    meta.append(badge, when)
-    const title = el("button", "ix-title", a.title || where(a) || a.brand.name)
-    title.type = "button"
-    title.dataset.act = "open"
-    title.dataset.key = a.key
-    card.append(meta, title)
-    const words = state.showText ? inboxWords(a) : ""
-    if (words) card.append(el("div", "ix-text", words))
-    const acts = el("div", "ix-acts")
-    if (need) acts.append(ibtn(w.openIt, "open", { key: a.key }, true), ibtn(w.dismissIt, "seen", { key: a.key }))
-    else acts.append(ibtn(w.seen, "seen", { key: a.key }, true), ibtn(w.openIt, "open", { key: a.key }))
-    acts.append(ibtn(w.muteMore, "menu", { key: a.key }))
-    card.append(acts)
-    if (ix.menu === a.key) {
-      const m = el("div", "ix-mute")
-      if (a.repo) m.append(ibtn(M.fill(w.muteProject, a.repo), "mute", { kind: "projects", id: a.repo }))
-      m.append(ibtn(M.fill(w.muteAgent, M.brand(a.agent).name), "mute", { kind: "agents", id: a.agent }))
-      card.append(m)
-    }
-    return card
-  }
-  function inboxSection(cls, dot, name, count, extra) {
-    const s = el("section", "ix-sec " + cls)
-    const h = el("h2", "ix-h")
-    if (dot) { const i = el("i"); i.style.background = dot; h.append(i) }
-    h.append(document.createTextNode(name + " "), el("b", null, String(count)), el("span", "grow"))
-    if (extra) h.append(extra)
-    s.append(h)
-    return s
-  }
-  function inboxFold(id, parts) {
-    const b = el("button", "ix-fold")
-    b.type = "button"
-    b.dataset.act = "fold"
-    b.dataset.id = id
-    b.setAttribute("aria-expanded", String(!!ix.open[id]))
-    b.append(...parts, el("span", "grow"), el("span", null, ix.open[id] ? t().hide : t().show))
-    return b
-  }
-  function renderInbox(d) {
-    const w = t()
-    const pick = (a) => [a.key, a.title, a.status, a.sub, a.brand.sig, a.repo, a.project, a.at, state.showText ? inboxWords(a) : ""]
-    const sig = JSON.stringify([lang, state.showText, view.focus, ix, view.muted, d.need.map(pick), d.review.map(pick), d.other.map(pick),
-      d.working.map((a) => [a.key, a.title, a.brand.sig]), d.older.length, d.projects.map((p) => [p.name, p.need, p.review]), state.muted.length])
-    if (sig === inboxSig) {
-      // only the times move: written in place
-      for (const n of $("ixBody").querySelectorAll(".when[data-at]")) {
-        const s = M.ago(Math.floor((Date.now() - Number(n.dataset.at)) / 60000) * 60000, lang)
-        if (n.textContent !== s) n.textContent = s
-      }
-      return
-    }
-    inboxSig = sig
-    // the projects: one click makes one today's focus, All shows them all
-    const chip = (name, p, count, need) => {
-      const b = el("button", "ix-pj")
-      b.type = "button"
-      b.dataset.act = "focus"
-      b.dataset.p = p
-      b.setAttribute("aria-pressed", String(view.focus === p))
-      if (need) b.append(el("i"))
-      b.append(document.createTextNode(name))
-      if (count) b.append(el("span", "n", String(count)))
-      return b
-    }
-    const heads = [chip(w.allProjects, "", d.needAll + d.reviewAll, d.needAll)]
-    for (const p of d.projects) heads.push(chip(p.name, p.name, p.need + p.review, p.need))
-    if (view.focus) heads.push(el("span", "ix-tip", w.focusTip))
-    $("ixProjects").replaceChildren(...heads)
-
-    const kids = []
-    if (d.need.length) {
-      const s = inboxSection("need", M.COLORS.waiting, w.needYou, d.need.length)
-      s.append(...d.need.map(inboxCard))
-      kids.push(s)
-    }
-    if (d.review.length) {
-      const s = inboxSection("review", M.COLORS.done, w.inboxReview, d.review.length, ibtn(w.seenAll, "seenAll"))
-      s.append(...d.review.map(inboxCard))
-      kids.push(s)
-    }
-    if (!d.need.length && !d.review.length) {
-      const e = el("div", "ix-empty")
-      e.append(el("b", null, w.inboxEmpty))
-      if (d.working.length) e.append(el("span", null, M.fill(w.inboxEmptyWork, d.working.length)))
-      kids.push(e)
-    }
-    if (d.other.length) {
-      const s = el("section", "ix-sec other")
-      const needN = d.other.filter((a) => a.status !== "done").length
-      const parts = [el("span", null, M.fill(w.otherProjects, d.other.length))]
-      if (needN) parts.push(el("span", "warn", M.fill(w.otherNeed, needN)))
-      s.append(inboxFold("other", parts))
-      if (ix.open.other) s.append(...d.other.map(inboxCard))
-      kids.push(s)
-    }
-    if (d.working.length) {
-      const s = inboxSection("working", M.COLORS.executing, w.inboxWorking, d.working.length)
-      const chips = el("div", "ix-chips")
-      for (const a of d.working) {
-        const c = el("button", "ix-chip")
-        c.type = "button"
-        c.dataset.act = "open"
-        c.dataset.key = a.key
-        // only "working": its step changes every second, the chip doesn't
-        c.title = [a.brand.name, where(a)].filter(Boolean).join(" · ")
-        const dot = el("i")
-        dot.style.background = M.COLORS.executing
-        c.append(I.mark(a.brand, 15), el("span", null, a.title || where(a) || a.brand.name), dot)
-        chips.append(c)
-      }
-      s.append(chips)
-      kids.push(s)
-    }
-    if (d.older.length) {
-      const r = el("div", "ix-row")
-      r.append(el("span", null, M.fill(w.inboxOlder, d.older.length)), ibtn(w.archiveAll, "archiveOld"))
-      kids.push(r)
-    }
-    const rules = [...view.muted.projects.map((id) => ["projects", id, id]), ...view.muted.agents.map((id) => ["agents", id, M.brand(id).name])]
-    if (rules.length) {
-      const s = el("section", "ix-sec muted")
-      s.append(inboxFold("muted", [el("span", null, M.fill(w.mutedHead, state.muted.filter((a) => !a.subagent).length))]))
-      if (ix.open.muted) {
-        const chips = el("div", "ix-chips")
-        for (const [kind, id, name] of rules) chips.append(ibtn(`${name} · ${w.unmute}`, "unmute", { kind, id }))
-        s.append(chips)
-      }
-      kids.push(s)
-    }
-    $("ixBody").replaceChildren(...kids)
+  // ---- focus, muting, tasks ---------------------------------------------
+  // today's focus project dims the galaxy's other orbits and quiets their
+  // alerts; muted projects and agents leave every view; a task name joins
+  // conversations into one planet. All kept in the plugin's options.
+  function setFocus(p) {
+    view.focus = p || ""
+    galaxy?.setProject(view.focus)
+    refresh()
+    save()
   }
   function setMuted(kind, id, on) {
     if (!id || !view.muted[kind]) return
     const rest = view.muted[kind].filter((x) => x !== id)
     view.muted[kind] = on ? [...rest, id] : rest
-    ix.menu = ""
     refresh()
     save()
   }
-  $("inbox").addEventListener("click", (e) => {
-    const b = e.target.closest("[data-act]")
-    if (!b) return
-    const { act, key, p, kind, id } = b.dataset
-    if (act === "open") { open(key); return }
-    if (act === "seen") return clearMany([key])
-    if (act === "seenAll") return clearMany((state.inbox?.review || []).map((a) => a.key))
-    if (act === "archiveOld") return clearMany((state.inbox?.older || []).map((a) => a.key))
-    if (act === "mute") return setMuted(kind, id, true)
-    if (act === "unmute") return setMuted(kind, id, false)
-    if (act === "menu") ix.menu = ix.menu === key ? "" : key
-    else if (act === "fold") ix.open[id] = !ix.open[id]
-    else if (act === "focus") { view.focus = p || ""; ix.open.other = false; save() }
+  function setTask(key, name) {
+    if (!key) return
+    const known = new Set((snapshot(Date.now())?.sessions || []).map((x) => x?.key))
+    const next = {}
+    for (const [k, v] of Object.entries(view.tasks)) if (known.has(k)) next[k] = v
+    const v = String(name || "").trim().slice(0, 40)
+    if (v) next[key] = v
+    else delete next[key]
+    view.tasks = next
     refresh()
-  })
+    save()
+  }
+  let mutedSig = ""
+  function renderMuted() {
+    const w = t()
+    const rules = [...view.muted.projects.map((id) => ["projects", id, id]), ...view.muted.agents.map((id) => ["agents", id, M.brand(id).name])]
+    const sig = JSON.stringify([lang, rules])
+    if (sig === mutedSig) return
+    mutedSig = sig
+    if (!rules.length) return $("optMuted").replaceChildren(el("span", "muted-none", w.mutedNone))
+    $("optMuted").replaceChildren(...rules.map(([kind, id, name]) => {
+      const b = el("button", "ib-btn", `${name} · ${w.unmute}`)
+      b.type = "button"
+      b.addEventListener("click", (e) => { e.stopPropagation(); setMuted(kind, id, false) })
+      return b
+    }))
+  }
 
   // ---- the side rail ----------------------------------------------------
   // the same three groups as the list, in a compact panel over the office;
@@ -970,12 +913,12 @@
       if (!state.open) clearPanelText()
     }
     const c = M.counts(state.list)
-    state.inbox = M.inbox(state.list, { now, focus: view.focus })
+    state.att = M.attention(state.list, now)
     const set = (id, v) => { const n = $(id); if (n.textContent !== String(v)) n.textContent = v }
-    set("nNeed", state.inbox.needAll)
+    set("nNeed", state.att.need)
     set("nWork", c.working)
-    set("nDone", state.inbox.reviewAll)
-    $("counts").classList.toggle("alert", state.inbox.needAll > 0)
+    set("nDone", state.att.review)
+    $("counts").classList.toggle("alert", state.att.need > 0)
     const active = activateScene()
     active.setAgents(state.list)
     if (showsStage()) active.start()
@@ -995,13 +938,13 @@
     live.classList.toggle("stale", !!state.snap && age > 15000)
     live.title = state.snap ? M.fill(t().stale, M.ago(age, lang)) : ""
     rows()
-    if (view.mode === "inbox") renderInbox(state.inbox)
-    brandLegend()
+    renderMuted()
+    taskStrip()
     renderRail()
     renderToday()
     renderAgentFilter()
     trackAlerts()
-    document.title = state.inbox.needAll ? `(${state.inbox.needAll}) ${t().title}` : t().title
+    document.title = state.att.need ? `(${state.att.need}) ${t().title}` : t().title
   }
 
   function select(group, attr, value) {
@@ -1013,7 +956,6 @@
     select("modes", "mode", m)
     $("stage").hidden = !showsStage()
     $("listview").hidden = m !== "list"
-    $("inbox").hidden = m !== "inbox"
     $("dims").classList.toggle("off", m !== "office")
     railSig = ""
     if (showsStage()) { const s = activateScene(); s.resize(); s.start() }
@@ -1129,7 +1071,7 @@
       text: textOn(), agents: view.agents.slice(), showSub: view.showSub, showIdle: view.showIdle,
       side: view.side, sideV: 2, lang: manualLang, scene: view.scene, quality: view.quality,
       cleared: { ...view.cleared }, icons: { ...view.custom },
-      focus: view.focus, muted: { projects: view.muted.projects.slice(), agents: view.muted.agents.slice() }, inboxV: 1,
+      focus: view.focus, muted: { projects: view.muted.projects.slice(), agents: view.muted.agents.slice() }, tasks: { ...view.tasks },
     }
   }
   function save() {

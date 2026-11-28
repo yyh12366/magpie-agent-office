@@ -449,37 +449,26 @@
 }
   const EXTRA_KEYS = ["sceneOffice", "sceneStation", "sceneCafe", "sceneCastle", "scenePirate", "sceneGraveyard", "qLow", "qMedium", "qHigh", "webglFallback", "you", "venueReading", "venueArcade", "venueMeeting", "venuePingpong", "venueCoffee", "stationSign"]
   for (const [code, values] of Object.entries(EXTRA_TEXT)) EXTRA_KEYS.forEach((key, i) => { TEXT[code][key] = values[i] })
-  // the inbox's words; a language without its own uses English
-  const INBOX_TEXT = {
+  // words for attention, focus, muting and tasks; a language without its own
+  // uses English
+  const ATTENTION_TEXT = {
     en: {
-      inbox: "Inbox", toReview: "To review", inboxReview: "Finished · take a look", inboxWorking: "Working · no need to watch",
-      inboxOlder: "{n} finished earlier", archiveAll: "Archive all", seenAll: "Mark all seen", seen: "Seen", openIt: "Open",
-      dismissIt: "Remove", muteMore: "Mute…", muteProject: "Mute project {n}", muteAgent: "Mute {n}",
-      mutedHead: "Muted · {n}", unmute: "Unmute", allProjects: "All projects",
-      otherProjects: "Other projects · {n}", otherNeed: "{n} need you", show: "Show", hide: "Hide",
-      inboxEmpty: "Nothing needs you right now.", inboxEmptyWork: "{n} agents are working. No need to watch.",
-      noProject: "No project", focusTip: "Today's focus: other projects fold away until you open them",
+      toReview: "To review", muteProject: "Mute project {n}", muteAgent: "Mute {n}", unmute: "Unmute",
+      mutedL: "Muted", mutedNone: "Nothing muted", taskL: "Task", taskTip: "Name it; conversations with the same name become one planet",
+      taskRuns: "{n} conversations", stripNone: "Nothing running or finished in the last day", stripWork: "running", more: "More {n}", less: "Less",
     },
     "zh-CN": {
-      inbox: "收件箱", toReview: "待你看", inboxReview: "做完了，等你看一眼", inboxWorking: "在干活，不用盯",
-      inboxOlder: "更早完成的 {n} 个", archiveAll: "全部归档", seenAll: "全部看过", seen: "看过了", openIt: "打开",
-      dismissIt: "移出", muteMore: "静音…", muteProject: "静音项目 {n}", muteAgent: "静音 {n}",
-      mutedHead: "已静音 · {n}", unmute: "取消静音", allProjects: "全部项目",
-      otherProjects: "其他项目 · {n} 件", otherNeed: "其中 {n} 件需要你", show: "展开", hide: "收起",
-      inboxEmpty: "现在没有要你处理的事。", inboxEmptyWork: "{n} 个 Agent 在干活，不用盯着。",
-      noProject: "无项目", focusTip: "今日焦点：其他项目先收起来，点开再看",
+      toReview: "待你看", muteProject: "静音项目 {n}", muteAgent: "静音 {n}", unmute: "取消静音",
+      mutedL: "已静音", mutedNone: "没有静音", taskL: "任务", taskTip: "起个名字；同名的对话合成一个星球",
+      taskRuns: "{n} 段对话", stripNone: "没有正在运行或最近一天完成的任务", stripWork: "运行中", more: "更多 {n}", less: "收起", clear: "看过了", clearTip: "看过了：移出星系和办公室，会话有新动静时再出现",
     },
     "zh-TW": {
-      inbox: "收件匣", toReview: "待你看", inboxReview: "做完了，等你看一眼", inboxWorking: "在幹活，不用盯",
-      inboxOlder: "更早完成的 {n} 個", archiveAll: "全部封存", seenAll: "全部看過", seen: "看過了", openIt: "打開",
-      dismissIt: "移出", muteMore: "靜音…", muteProject: "靜音專案 {n}", muteAgent: "靜音 {n}",
-      mutedHead: "已靜音 · {n}", unmute: "取消靜音", allProjects: "全部專案",
-      otherProjects: "其他專案 · {n} 件", otherNeed: "其中 {n} 件需要你", show: "展開", hide: "收起",
-      inboxEmpty: "現在沒有要你處理的事。", inboxEmptyWork: "{n} 個 Agent 在幹活，不用盯著。",
-      noProject: "無專案", focusTip: "今日焦點：其他專案先收起來，點開再看",
+      toReview: "待你看", muteProject: "靜音專案 {n}", muteAgent: "靜音 {n}", unmute: "取消靜音",
+      mutedL: "已靜音", mutedNone: "沒有靜音", taskL: "任務", taskTip: "取個名字；同名的對話合成一顆星球",
+      taskRuns: "{n} 段對話", stripNone: "沒有正在執行或最近一天完成的任務", stripWork: "執行中", more: "更多 {n}", less: "收起", clear: "看過了", clearTip: "看過了：移出星系和辦公室，會話有新動靜時再出現",
     },
   }
-  for (const code of Object.keys(TEXT)) Object.assign(TEXT[code], INBOX_TEXT.en, INBOX_TEXT[code] || {})
+  for (const code of Object.keys(TEXT)) Object.assign(TEXT[code], ATTENTION_TEXT.en, ATTENTION_TEXT[code] || {})
   const LANGS = ["en", "zh-CN", "zh-TW", "ja", "ko", "es", "fr", "de", "pt"]
   const LANG_NAMES = {
     en: "English", "zh-CN": "简体中文", "zh-TW": "繁體中文", ja: "日本語", ko: "한국어",
@@ -765,6 +754,7 @@
         profile: s.profile || "",
         title: s.title || s.project || b.name, project: s.project || "", cwd: s.cwd || "",
         repo, muted,
+        task: o.tasks && typeof o.tasks[s.key] === "string" ? o.tasks[s.key] : "",
         query: s.query || "", step: s.step || s.last?.step || "", reply: s.reply || s.last?.text || "", error: s.error || "",
         model: s.model || "", at, since, started: s.started || at, turns: s.turns || 0,
         turnsToday: s.turnsToday,
@@ -817,37 +807,49 @@
     }))
   }
 
-  // The inbox: what needs you first, then what finished in the last day and
-  // waits for a look; what still works is only counted. With a focus
-  // project, the other projects' sessions that need a look fold into
-  // `other`. Subagents report through their parent, so they stay out.
+  // What asks for you, as an always-on agent's run ends: it waits for an
+  // answer or failed (need), it finished in the last day and you haven't
+  // seen it (review), it works (work), or it is older (old). Muted ones are
+  // not counted; a subagent reports through its parent unless it waits.
   const REVIEW_MS = 24 * 3600e3
-  function inbox(list, opts = {}) {
-    const now = opts.now ?? Date.now()
-    const focus = opts.focus || ""
-    const out = { need: [], review: [], older: [], working: [], other: [], projects: [] }
-    const projects = new Map()
+  function attentionOf(a, now = Date.now()) {
+    if (a.status === "waiting" || a.status === "error") return "need"
+    if (a.status === "thinking" || a.status === "executing" || a.status === "replying") return "work"
+    return now - a.at <= REVIEW_MS ? "review" : "old"
+  }
+  // counted by task: the conversations given one name are one
+  function attention(list, now = Date.now()) {
+    const need = new Set(), review = new Set()
     for (const a of list) {
-      if (a.subagent || a.muted) continue
-      const kind = a.status === "waiting" || a.status === "error" ? "need"
-        : a.status === "done" ? (now - a.at <= REVIEW_MS ? "review" : "older")
-          : "working"
-      const name = a.repo || a.project || ""
-      const p = projects.get(name) || { name, need: 0, review: 0, working: 0, at: 0 }
-      if (kind !== "older") p[kind]++
-      p.at = Math.max(p.at, a.at)
-      projects.set(name, p)
-      if (focus && name !== focus && (kind === "need" || kind === "review")) out.other.push(a)
-      else out[kind].push(a)
+      if (a.muted) continue
+      const k = attentionOf(a, now), id = a.task ? "task:" + a.task : a.key
+      if (k === "need") need.add(id)
+      else if (k === "review" && !a.subagent) review.add(id)
     }
-    for (const k of ["need", "review", "older", "working", "other"]) out[k].sort((a, b) => b.at - a.at)
-    out.projects = [...projects.values()]
-      .filter((p) => p.name && (p.need || p.review || p.working || p.name === focus))
-      .sort((a, b) => (b.need + b.review) - (a.need + a.review) || b.at - a.at)
-    if (focus && !projects.has(focus)) out.projects.unshift({ name: focus, need: 0, review: 0, working: 0, at: 0 })
-    out.needAll = out.need.length + out.other.filter((a) => a.status !== "done").length
-    out.reviewAll = out.review.length + out.other.filter((a) => a.status === "done").length
-    return out
+    for (const id of need) review.delete(id)
+    return { need: need.size, review: review.size }
+  }
+
+  // Tasks in the order they ask for you: waiting for you, then running, then
+  // finished in the last day, then older; newest first within each. A task
+  // is the conversations given one name, led by the one that asks most.
+  const TASK_RANK = { need: 0, work: 1, review: 2, old: 3 }
+  function taskList(list, now = Date.now()) {
+    const by = new Map()
+    for (const a of list) {
+      if (a.muted || (a.subagent && attentionOf(a, now) !== "need")) continue
+      const id = a.task ? "task:" + a.task : a.key
+      const t = by.get(id) || []
+      t.push(a)
+      by.set(id, t)
+    }
+    const out = []
+    for (const t of by.values()) {
+      t.sort((x, y) => TASK_RANK[attentionOf(x, now)] - TASK_RANK[attentionOf(y, now)] || y.at - x.at)
+      const lead = t[0]
+      out.push({ lead, att: attentionOf(lead, now), runs: t.length, name: lead.task || lead.title || lead.project || lead.brand?.name || "" })
+    }
+    return out.sort((x, y) => TASK_RANK[x.att] - TASK_RANK[y.att] || y.lead.at - x.lead.at)
   }
 
   // Today's turns and tokens, per agent and per folder, plus each session's
@@ -1017,7 +1019,7 @@
     NOPROGRESS_MS, STUCK_MS, IDLE_MS,
     text, normalizeLang, scriptLang, detectLang, sample, fill, hash, brand, cleanCustom,
     state, status, ago, duration, resume,
-    context, fmtTokens, today, agents, counts, sorted, groups, inbox, REVIEW_MS,
+    context, fmtTokens, today, agents, counts, sorted, groups, attention, attentionOf, taskList, REVIEW_MS,
     demo, merge, redact, layoutTags,
   }
 })()

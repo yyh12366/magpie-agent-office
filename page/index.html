@@ -3,17 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="agent-office-build" content="8e1922312182">
 <title>Agent Office</title>
-<link rel="stylesheet" href="style.css?v=a92ad481c662">
+<link rel="stylesheet" href="style.css?v=7bdb54e116df">
 <script src="_magpie/bridge.js"></script>
 <script src="agents.js?v=898f6b175869"></script>
-<script src="model.js?v=ef9e1245b0b0"></script>
+<script src="model.js?v=646671ce5073"></script>
 <script src="icons.js?v=6e4e493cfbe1"></script>
 <script src="scene.js?v=b27c2e100f3a"></script>
 <script src="three.min.js?v=5b5a0ae404b6"></script>
-<script src="galaxy.js?v=c01a5cd1550c"></script>
+<script src="galaxy.js?v=cee3590e004d"></script>
 <script src="scene3d.js?v=f6a154f817d4"></script>
-<script src="app.js?v=635915c7c7e0" defer></script>
+<script src="app.js?v=d5c4e3c67a62" defer></script>
 </head>
 <body>
 <main class="card" id="card">
@@ -27,7 +28,6 @@
   </header>
   <nav class="bar">
     <div class="seg dark" role="tablist" id="modes">
-      <button type="button" role="tab" data-mode="inbox" data-t="inbox">Inbox</button>
       <button type="button" role="tab" data-mode="office" data-t="office">Office</button>
       <button type="button" role="tab" data-mode="galaxy" data-t="galaxy">Galaxy</button>
       <button type="button" role="tab" data-mode="list" data-t="list">List</button>
@@ -57,6 +57,10 @@
         <div class="row col">
           <span data-t="agents">Agents</span>
           <div class="agent-filter" id="optAgents"></div>
+        </div>
+        <div class="row col">
+          <span data-t="mutedL">Muted</span>
+          <div class="muted-list" id="optMuted"></div>
         </div>
         <div class="row col">
           <span data-t="language">Language</span>
@@ -94,10 +98,6 @@
     <div class="tags" id="tags"></div>
     <div class="empty" id="empty" hidden></div>
   </section>
-  <section class="inbox" id="inbox" hidden>
-    <div class="ix-projects" id="ixProjects"></div>
-    <div class="ix-body" id="ixBody"></div>
-  </section>
   <section class="listview" id="listview" hidden>
     <table>
       <thead><tr><th data-t="agent">Agent</th><th data-t="task">Task</th><th data-t="status">Status</th><th data-t="project">Folder</th><th data-t="model">Model</th><th data-t="last">Last active</th></tr></thead>
@@ -112,7 +112,7 @@
   <aside class="pop" id="pop" hidden></aside>
   <footer>
     <div class="legend" id="statusLegend"></div>
-    <div class="legend brands" id="brandLegend"></div>
+    <div class="strip" id="taskStrip"></div>
   </footer>
 </main>
 <div class="float" id="float" hidden>

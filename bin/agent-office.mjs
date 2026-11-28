@@ -9,7 +9,7 @@
 //
 // The magpie plugin is still the main path: no port, no server. This is for a
 // terminal, a skill, or a machine where magpie is not open.
-import { mkdtempSync, readFileSync, rmSync, statSync } from "node:fs"
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { randomBytes } from "node:crypto"
 import { spawn } from "node:child_process"
 import { tmpdir } from "node:os"
@@ -30,6 +30,10 @@ Usage: bun bin/agent-office.mjs [options]
   --private        hide prompts, replies and titles; status only
   --json           print one snapshot as JSON and exit
   --no-open        don't open the browser
+  --allow-host <h> also answer requests for host name h, e.g. a Tailscale
+                   name a 'tailscale serve' proxy forwards; may repeat
+  --token-file <f> keep the address's secret in file f, so the address
+                   stays the same across restarts (made on first use)
   -h, --help
   -v, --version
 
@@ -37,6 +41,8 @@ The magpie plugin is the normal install. This CLI serves the same page when
 magpie is not running. Requires Bun 1.2+; Node alone is not supported.
 It binds to 127.0.0.1 only and never writes a session. An occupied port exits
 with an error; use --port 0 for a separate server on an available port.
+It starts from the magpie plugin's saved options (muted projects, tasks,
+focus, …) when it finds them; changes made here stay here.
 `
 
 function usage(msg) {
@@ -46,7 +52,7 @@ function usage(msg) {
 }
 
 function args(argv) {
-  const o = { port: 4545, hours: 48, private: false, json: false, open: true }
+  const o = { port: 4545, hours: 48, private: false, json: false, open: true, hosts: [], tokenFile: "" }
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]
     if (a === "-h" || a === "--help") usage()
@@ -58,10 +64,15 @@ function args(argv) {
     else if (a === "--private") o.private = true
     else if (a === "--json") o.json = true
     else if (a === "--no-open") o.open = false
+    else if (a === "--allow-host") o.hosts.push(String(argv[++i] || "").toLowerCase())
+    else if (a.startsWith("--allow-host=")) o.hosts.push(a.slice(13).toLowerCase())
+    else if (a === "--token-file") o.tokenFile = String(argv[++i] || "")
+    else if (a.startsWith("--token-file=")) o.tokenFile = a.slice(13)
     else usage(`Unknown option: ${a}`)
   }
   if (!Number.isInteger(o.port) || o.port < 0 || o.port > 65535) usage("--port must be an integer from 0 to 65535")
   if (!Number.isFinite(o.hours) || o.hours <= 0) usage("--hours must be positive")
+  if (o.hosts.some((h) => !/^[a-z0-9.-]+$/.test(h))) usage("--allow-host takes a host name, without a port")
   return o
 }
 
@@ -102,10 +113,28 @@ const types = {
   ".woff2": "font/woff2",
 }
 
-const options = { ...startOpts, remote: false }
+// the plugin's saved options in magpie, so muted projects, tasks and the
+// focus look the same here; what this page changes stays in this process
+const options = { ...(hook.savedOptions() || {}), ...startOpts, remote: false }
 // Keep the capability out of public routes: scripts loaded by another origin
 // cannot discover it. All page-relative assets stay under this same prefix.
-const prefix = "/" + randomBytes(32).toString("hex") + "/"
+// With --token-file it is kept (owner-only) so the address survives restarts.
+function secret() {
+  if (!o.tokenFile) return randomBytes(32).toString("hex")
+  try {
+    const kept = readFileSync(o.tokenFile, "utf8").trim()
+    chmodSync(o.tokenFile, 0o600)
+    if (/^[a-f0-9]{64}$/.test(kept)) return kept
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error
+  }
+  const made = randomBytes(32).toString("hex")
+  mkdirSync(dirname(resolve(o.tokenFile)), { recursive: true })
+  writeFileSync(o.tokenFile, made + "\n", { mode: 0o600 })
+  chmodSync(o.tokenFile, 0o600)
+  return made
+}
+const prefix = "/" + secret() + "/"
 
 function json(v, status = 200) {
   return new Response(JSON.stringify(v), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } })
@@ -146,7 +175,7 @@ function serveStatic(pathname) {
   let rel
   try { rel = decodeURIComponent(pathname).replace(/^\/+/, "") || "index.html" }
   catch { return new Response("bad path", { status: 400 }) }
-  if (rel === "live.js") {
+  if (rel === "live.js" || rel === ".live/live.js") {
     return new Response(live(), { headers: { "content-type": "text/javascript; charset=utf-8", "cache-control": "no-store" } })
   }
   if (rel === "_magpie/bridge.js") {
@@ -168,13 +197,16 @@ async function route(req) {
   const url = new URL(req.url)
   const host = req.headers.get("host")
   const allowed = [`127.0.0.1:${server.port}`, `localhost:${server.port}`]
-  if (!allowed.includes(host) || url.host !== host) return json({ error: "invalid host" }, 403)
+  // a name given with --allow-host, on whatever port its proxy listens
+  const name = String(host || "").toLowerCase().replace(/:\d+$/, "")
+  if ((!allowed.includes(host) && !o.hosts.includes(name)) || url.host !== host) return json({ error: "invalid host" }, 403)
   // Also reject cross-site script loads even if a capability URL was shared.
   if (req.headers.get("sec-fetch-site") === "cross-site") return json({ error: "cross-site request" }, 403)
   if (!url.pathname.startsWith(prefix)) return json({ error: "not found" }, 404)
   const path = url.pathname.slice(prefix.length)
   if (req.method === "POST") {
-    if (req.headers.get("origin") !== `http://${host}`) return json({ error: "invalid origin" }, 403)
+    const origin = req.headers.get("origin")
+    if (origin !== `http://${host}` && !(o.hosts.includes(name) && origin === `https://${host}`)) return json({ error: "invalid origin" }, 403)
     if (req.headers.get("content-type")?.split(";", 1)[0].trim().toLowerCase() !== "application/json") {
       return json({ error: "application/json required" }, 415)
     }
@@ -187,7 +219,7 @@ async function route(req) {
     }
     // UI preferences remain local to this bridge; never accept scanner paths or
     // other hook internals from a request body.
-    for (const key of ["text", "remote", "mode", "dim", "demo", "showDone", "hideAfter", "scene", "quality", "agents", "showSub", "showIdle", "side", "sideV", "cleared", "icons", "approvalAfterSec", "lang", "focus", "muted", "inboxV"]) {
+    for (const key of ["text", "remote", "mode", "dim", "demo", "showDone", "hideAfter", "scene", "quality", "agents", "showSub", "showIdle", "side", "sideV", "cleared", "icons", "approvalAfterSec", "lang", "focus", "muted", "tasks"]) {
       if (Object.hasOwn(next, key)) options[key] = next[key]
     }
     hook.start({ text: options.text !== false, remote: options.remote === true })
@@ -224,6 +256,7 @@ try {
 
 const address = `http://127.0.0.1:${server.port}${prefix}`
 console.log(`Agent Office ${VERSION} — ${first.sessions.length} session${first.sessions.length === 1 ? "" : "s"} — ${address}`)
+for (const h of o.hosts) console.log(`also answers for ${h}: open http(s)://${h}[:its port]${prefix}`)
 if (o.open) {
   const [cmd, argv2] =
     process.platform === "darwin" ? ["open", [address]]

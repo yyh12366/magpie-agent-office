@@ -12,7 +12,7 @@
 //     Copilot, Kimi, …) still shows while it works through magpie
 //     (lib/track.mjs). It returns no body: no request changes.
 //
-// It writes what it knows to page/live.js, beside the page, which the page
+// It writes what it knows to page/.live/live.js, beside the page, which the page
 // loads again every second (the page has no network; its own files it may
 // load). Only what changed is written. Nothing leaves this computer.
 import { mkdirSync, readFileSync, realpathSync, renameSync, statSync, writeFileSync } from "node:fs"
@@ -22,11 +22,43 @@ import { createTracker } from "./lib/track.mjs"
 import { createScanner } from "./lib/scan.mjs"
 
 const here = dirname(fileURLToPath(import.meta.url))
-// the page's folder, where live.js goes; a test points this elsewhere so it
+// the folder live.js goes to; a test points this elsewhere so it
 // never touches a real install's
-const PAGE = process.env.MAGPIE_AGENT_OFFICE_PAGE || join(here, "page")
+const PAGE = process.env.MAGPIE_AGENT_OFFICE_PAGE || join(here, "page", ".live")
+// magpie watches a plugin added from a folder and restarts its host when a
+// file there changes; it skips dot folders, so in a real install live.js goes
+// to page/.live/. Written beside the page it restarted the host every write.
 const LIVE = join(PAGE, "live.js")
 const PREFIX = "globalThis.AgentOfficeLive = "
+// magpie keeps a plugin's page open and its own refresh doesn't reload it,
+// so live.js, which the page runs every second, also carries the page's
+// build from disk: a page whose own build differs reloads itself, once per
+// build (a page served stale once more never loops). Only an install's own
+// page runs this file, so a test's or the CLI's folder gets none.
+const INDEX = join(here, "page", "index.html")
+let buildAt = 0, build = ""
+function pageBuild() {
+  try {
+    const at = statSync(INDEX).mtimeMs
+    if (at !== buildAt) {
+      buildAt = at
+      build = /<meta name="agent-office-build" content="([a-f0-9]+)">/.exec(readFileSync(INDEX, "utf8"))?.[1] || ""
+    }
+  } catch { build = "" }
+  return build
+}
+function reloadIfStale(b) {
+  if (!b || process.env.MAGPIE_AGENT_OFFICE_PAGE) return ""
+  return `;(function (b) {
+  var m = document.querySelector('meta[name="agent-office-build"]')
+  if (m && m.content === b) return
+  var k = "agent-office-build:" + b
+  try { if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, "1") }
+  catch (e) { if (window.name === k) return; window.name = k }
+  location.reload()
+})(${JSON.stringify(b)});
+`
+}
 const EVERY = 1500
 
 // the package's own name, so plugins.json's spec is found however it was
@@ -158,14 +190,15 @@ export function write(now = Date.now()) {
   timer = null
   let body
   try { body = JSON.stringify(snapshot(now)) } catch { return }
+  const tail = reloadIfStale(pageBuild())
   // only a change is written; the time alone is no change
-  const same = body.replace(/"written":\d+,/, "")
+  const same = body.replace(/"written":\d+,/, "") + tail
   if (same === last) return
   last = same
   try {
     mkdirSync(PAGE, { recursive: true })
     const tmp = LIVE + ".tmp"
-    writeFileSync(tmp, PREFIX + body + ";\n")
+    writeFileSync(tmp, PREFIX + body + ";\n" + tail)
     renameSync(tmp, LIVE)
   } catch {}
 }
@@ -230,6 +263,9 @@ function matchSpec(spec) {
   if (names.has(clean)) return true
   return names.has(clean.split(/[/:]/).filter(Boolean).pop() || "")
 }
+
+// the options magpie keeps for this plugin, for the CLI to start from
+export function savedOptions() { return readOptions() }
 
 function readOptions() {
   const cfg = process.env.XDG_CONFIG_HOME || join(process.env.HOME || "", ".config")

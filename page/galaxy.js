@@ -1,16 +1,19 @@
-// The galaxy: every agent session as a planet around Claude Code.
+// The galaxy: every task as a planet around Claude Code. Like an always-on
+// agent's outbox, it shows outcomes, not the step-by-step stream: a planet
+// is bright when it asks for you and quiet when it doesn't.
 //
-//   the centre      Claude Code
-//   an orbit        a project (its folder); a new project, a new orbit
-//   a planet        a session (a terminal)
-//   a spike         one tool call; the longer it ran, the longer the line
-//   the number      how many times its loop has gone round (model calls)
-//   the size        how many steps it has taken (log scale)
-//   the spin        fast while it works, almost still while it waits
-//   a light arc     the model is thinking
+//   the centre      Claude Code; a click on it shows every project again
+//   an orbit        a project (its git repository); a click on its name
+//                   makes it today's focus and dims the others
+//   a planet        a task: one conversation, or several given one name
+//   small dots      the task's other conversations
+//   ? / !           it waits for your answer or approval / it failed;
+//                   ripples, the brightest and largest
+//   ✓ and a dot     it finished in the last day and you haven't seen it
+//   dim             it works (a light arc goes round) — no need to watch
+//   a ghost         it finished more than a day ago
 //   a satellite     a background shell still running
-//   a small moon    a subagent, split off the step that sent it
-//   ripples         it stopped to wait for you
+//   a small moon    a subagent, split off its parent
 //
 // A click opens one planet as a dial: each step from 12 o'clock, clockwise.
 // Canvas 2D only, the same interface as scene.js: setAgents, start, stop,
@@ -32,6 +35,18 @@
   // a session's place: the repository, and the folder when it is another
   const where = (a) => [a.repo, a.project && a.project !== a.repo ? a.project : ""].filter(Boolean).join(" / ")
   const WORKING = new Set(["thinking", "executing", "replying"])
+  const GREEN = [74, 222, 128]
+  // how much each kind of outcome may ask of you: its rank, size and light
+  const REVIEW_MS = 24 * 3600e3
+  const RANK = { need: 0, review: 1, work: 2, old: 3 }
+  const SIZE = { need: 1.3, review: 1, work: 0.82, old: 0.58 }
+  const LIGHT = { need: 1, review: 0.92, work: 0.5, old: 0.16 }
+  function att(a, now) {
+    if (a.status === "waiting" || a.status === "error") return "need"
+    if (WORKING.has(a.status)) return "work"
+    return now - a.at <= REVIEW_MS ? "review" : "old"
+  }
+  const orbitOf = (a) => a.repo || a.project || (a.cwd || "").split(/[\\/]/).filter(Boolean).pop() || a.brand?.name || "—"
 
   // a step's length as a share of the radius: 0.2 s → short, minutes → long
   function stepLen(ms) {
@@ -47,9 +62,15 @@
 
   const WORDS = {
     en: { loop: "LOOP", loopN: "Loop {n}", steps: "{n} steps", loopsSteps: "loops · {n} steps", status: "Status", now: "Now",
-      back: "Esc or click empty space to go back", core: "Claude Code", none: "no tool calls yet", waitingFor: "for {n}" },
+      back: "Esc or click empty space to go back", core: "Claude Code", none: "no tool calls yet", waitingFor: "for {n}",
+      need: "needs you", review: "to review · brighter is newer", work: "working", old: "over a day", runs: "{n} conversations", task: "Task",
+      ended: "ended {n} ago", waited: "waiting {n}", m: "{n} min", h: "{n} h", d: "{n} d",
+      focusOn: "Focus: {n} · click the centre for all projects", pick: "Click a project's name to see only it" },
     zh: { loop: "LOOP", loopN: "第 {n} 圈", steps: "{n} 步", loopsSteps: "圈 · {n} 步", status: "状态", now: "当前",
-      back: "Esc 或点空白处返回星系", core: "Claude Code", none: "还没有工具调用", waitingFor: "{n}" },
+      back: "Esc 或点空白处返回星系", core: "Claude Code", none: "还没有工具调用", waitingFor: "{n}",
+      need: "需要你", review: "待你看 · 越亮越新", work: "在干活", old: "一天以前", runs: "{n} 段对话", task: "任务",
+      ended: "{n}前结束", waited: "等了 {n}", m: "{n} 分钟", h: "{n} 小时", d: "{n} 天",
+      focusOn: "焦点：{n} · 点中心看全部项目", pick: "点轨道上的项目名，只看这个项目" },
   }
   const fill = (s, n) => String(s).replace("{n}", n)
 
@@ -66,6 +87,9 @@
       this.selected = ""
       this.focusKey = ""
       this.focusT = 0 // 0 galaxy … 1 dial
+      this.project = "" // today's focus project, "" for all
+      this.labels = [] // where each orbit's name was drawn, for clicks
+      this.core = null
       this.t = 0
       this.last = 0
       this.running = false
@@ -81,6 +105,7 @@
     setLang(l) { this.lang = String(l || "").startsWith("zh") ? "zh" : "en" }
     setSelected(k) { this.selected = k || "" }
     focus(k) { this.focusKey = k || "" }
+    setProject(p) { this.project = p || "" }
     get focused() { return this.focusKey }
 
     resize() {
@@ -122,12 +147,16 @@
         if (d && Math.hypot(px - d.x, py - d.y) < d.R * 1.35) return this.focusKey
         return ""
       }
+      for (const l of this.labels) {
+        if (px >= l.x && px <= l.x + l.w && py >= l.y && py <= l.y + l.h) return "orbit:" + l.name
+      }
       let best = "", bd = Infinity
       for (const [k, p] of this.planets) {
         if (!p.r) continue
         const d = Math.hypot(px - p.x, py - p.y)
         if (d < p.r + 8 && d < bd) { bd = d; best = k }
       }
+      if (!best && this.project && this.core && Math.hypot(px - this.core.x, py - this.core.y) < this.core.r) return "core"
       return best
     }
 
@@ -140,14 +169,34 @@
       const coreR = 34 * u
       // the orbits: one per project, oldest innermost, so a new project
       // adds an orbit on the outside and the others keep their places
-      const top = this.list.filter((a) => !a.subagent || !this.parentOf(a))
+      const all = this.list.filter((a) => !a.subagent || !this.parentOf(a))
+      // a task is one planet: the conversations given one name, led by the
+      // one that asks most of you, then the newest; the rest are its dots
+      const tasks = new Map()
+      for (const a of all) {
+        a._att = att(a, now)
+        const id = a.task ? "task:" + a.task : a.key
+        const t = tasks.get(id) || []
+        t.push(a)
+        tasks.set(id, t)
+      }
+      const top = []
+      for (const t of tasks.values()) {
+        t.sort((x, y) => RANK[x._att] - RANK[y._att] || y.at - x.at)
+        t[0]._members = t.length
+        t[0]._started = Math.min(...t.map((x) => x.started || x.at || now))
+        top.push(t[0])
+        for (const x of t.slice(1)) { const st = this.planets.get(x.key); if (st) st.r = 0 }
+      }
       const projects = new Map()
       for (const a of top) {
         // one orbit per git repository: its worktrees and subfolders share it
-        const p = a.repo || a.project || (a.cwd || "").split(/[\\/]/).filter(Boolean).pop() || a.brand?.name || "—"
-        const o = projects.get(p) || { name: p, started: Infinity, list: [] }
-        o.started = Math.min(o.started, a.started || a.at || now)
+        const p = orbitOf(a)
+        const o = projects.get(p) || { name: p, started: Infinity, list: [], need: 0, review: 0 }
+        o.started = Math.min(o.started, a._started)
         o.list.push(a)
+        if (a._att === "need") o.need++
+        else if (a._att === "review") o.review++
         projects.set(p, o)
       }
       const orbits = [...projects.values()].sort((a, b) => a.started - b.started || (a.name < b.name ? -1 : 1))
@@ -158,7 +207,7 @@
         o.r = orbits.length > 1 ? r0 + gap * i : (r0 + maxR) / 2
         o.i = i
         // planets on one orbit spread out, each from its own starting angle
-        o.list.sort((a, b) => (a.started || 0) - (b.started || 0) || (a.key < b.key ? -1 : 1))
+        o.list.sort((a, b) => (a._started || 0) - (b._started || 0) || (a.key < b.key ? -1 : 1))
         const base = unit(o.name) * TAU
         o.list.forEach((a, j) => { a._orbit = o; a._theta0 = base + (j / o.list.length) * TAU })
       })
@@ -222,7 +271,7 @@
       for (const o of orbits) {
         g.beginPath()
         g.ellipse(cx, cy, o.r, o.r * tilt, 0, 0, TAU)
-        g.strokeStyle = "rgba(255,255,255,0.09)"
+        g.strokeStyle = !this.project ? "rgba(255,255,255,0.09)" : o.name === this.project ? "rgba(255,255,255,0.3)" : "rgba(255,255,255,0.035)"
         g.lineWidth = 1
         g.stroke()
       }
@@ -243,21 +292,43 @@
       const far = drawn.filter((p) => p.depth < 0.5), near = drawn.filter((p) => p.depth >= 0.5)
       for (const p of far) this.drawPlanet(p, L, now, dt)
       this.drawCore(cx, cy, coreR, u)
-      // project names stack beneath the core, on each orbit's near edge
+      this.core = { x: cx, y: cy, r: coreR * 1.4 }
+      // project names stack beneath the core, on each orbit's near edge;
+      // each says what in it asks for you, and a click makes it the focus
+      this.labels = []
       g.font = `${Math.round(10.5 * u)}px ui-monospace, SFMono-Regular, Menlo, monospace`
       if ("letterSpacing" in g) g.letterSpacing = "1px"
-      g.textAlign = "center"
       g.textBaseline = "middle"
       for (const o of orbits) {
         const y = cy + o.r * tilt
         const name = o.name.length > 22 ? o.name.slice(0, 21) + "…" : o.name
-        const w = g.measureText(name).width + 12
-        g.fillStyle = "rgba(11,11,14,0.85)"
-        g.fillRect(cx - w / 2, y - 7 * u, w, 14 * u)
-        g.fillStyle = "rgba(255,255,255,0.42)"
-        g.fillText(name, cx, y)
+        const on = this.project === o.name, off = this.project && !on
+        const hot = this.highlight === "orbit:" + o.name
+        const marks = [[o.need, ORANGE], [o.review, GREEN]].filter(([n]) => n > 0)
+        const markW = marks.reduce((s, [n]) => s + 12 * u + g.measureText(String(n)).width, 0)
+        const w = g.measureText(name).width + 14 + markW
+        const h = 16 * u, x0 = cx - w / 2, y0 = y - h / 2
+        g.fillStyle = on ? "rgba(255,255,255,0.92)" : hot ? "rgba(40,40,46,0.95)" : "rgba(11,11,14,0.85)"
+        g.beginPath(); g.roundRect ? g.roundRect(x0, y0, w, h, h / 2) : g.rect(x0, y0, w, h); g.fill()
+        if (hot && !on) { g.strokeStyle = "rgba(255,255,255,0.3)"; g.lineWidth = 1; g.stroke() }
+        g.textAlign = "left"
+        g.fillStyle = on ? "#0b0b0e" : off ? "rgba(255,255,255,0.22)" : hot ? "rgba(255,255,255,0.85)" : "rgba(255,255,255,0.45)"
+        let tx = x0 + 7
+        g.fillText(name, tx, y)
+        tx += g.measureText(name).width
+        for (const [n, c] of marks) {
+          tx += 5 * u
+          g.fillStyle = rgba(c, off ? 0.4 : 1)
+          g.beginPath(); g.arc(tx + 3 * u, y, 3 * u, 0, TAU); g.fill()
+          tx += 8 * u
+          g.fillStyle = on ? "#0b0b0e" : off ? "rgba(255,255,255,0.3)" : "rgba(255,255,255,0.8)"
+          g.fillText(String(n), tx, y)
+          tx += g.measureText(String(n)).width
+        }
+        this.labels.push({ name: o.name, x: x0, y: y0, w, h })
       }
       if ("letterSpacing" in g) g.letterSpacing = "0px"
+      g.textAlign = "center"
       for (const p of near) this.drawPlanet(p, L, now, dt)
       // subagents: small moons split off their parent's latest spike
       for (const a of this.list) {
@@ -268,12 +339,41 @@
         if (!pp || !pp.r || !me) continue
         this.drawMoon(a, pp, me, L, now, dt)
       }
+      this.drawKey(L)
       // the one under the pointer: a card
       const hot = this.highlight && this.planets.get(this.highlight)
       if (hot && hot.r && this.focusT < 0.05) {
         const a = this.list.find((x) => x.key === this.highlight)
         if (a) this.drawCard(a, hot, L, now)
       }
+    }
+
+    // how long ago, in minutes, hours or days
+    age(ms) {
+      const w = this.words, m = Math.max(1, Math.round(ms / 60e3))
+      return m < 60 ? fill(w.m, m) : m < 1440 ? fill(w.h, Math.round(m / 60)) : fill(w.d, Math.round(m / 1440))
+    }
+
+    // the key in the lower left, and what a click on a project's name does
+    drawKey(L) {
+      const g = this.g, w = this.words, u = L.u
+      if (this.focusT > 0.05) return
+      g.save()
+      g.font = `${Math.round(11 * u)}px ui-sans-serif, -apple-system, "PingFang SC", sans-serif`
+      g.textAlign = "left"; g.textBaseline = "middle"
+      let x = 16, y = this.H - 16
+      const items = [["need", ORANGE, 1], ["review", GREEN, 1], ["work", [255, 255, 255], 0.5], ["old", [255, 255, 255], 0.18]]
+      for (const [k, c, a] of items) {
+        g.fillStyle = rgba(c, a)
+        g.beginPath(); g.arc(x + 4, y, 4, 0, TAU); g.fill()
+        g.fillStyle = "rgba(255,255,255,0.5)"
+        g.fillText(w[k], x + 12, y)
+        x += 12 + g.measureText(w[k]).width + 14
+      }
+      g.textAlign = "right"
+      g.fillStyle = this.project ? "rgba(255,255,255,0.7)" : "rgba(255,255,255,0.35)"
+      g.fillText(this.project ? fill(w.focusOn, this.project) : w.pick, this.W - 16, y)
+      g.restore()
     }
 
     // Claude Code: an orange asterisk, turning slowly, with a soft ring
@@ -323,7 +423,7 @@
 
     planetRadius(a, u, scale) {
       const n = a.stepCount || a.steps?.length || 0
-      return (11 + 5.2 * Math.log2(1 + n)) * u * scale
+      return (12 + 2.6 * Math.log2(1 + n)) * u * scale * (SIZE[a._att] || 1)
     }
 
     drawPlanet(p, L, now, dt) {
@@ -340,56 +440,42 @@
       st.spin += dt * spinRate
       Object.assign(st, { x, y, r })
       const hot = this.highlight === a.key || this.selected === a.key
-      const dim = a.status === "done" ? (a.idle ? 0.38 : 0.62) : 1
+      const k = a._att || "old"
+      // another project than today's focus: faint, but a planet that waits
+      // for you still shows
+      const off = this.project && orbitOf(a) !== this.project
+      // a result fades over its day: just ended is bright, a day old is dim
+      const fresh = k === "review" ? 1 - clamp(Math.log1p((now - a.at) / 60e3) / Math.log1p(1440), 0, 1) : 1
+      const base = k === "review" ? 0.3 + 0.68 * fresh : LIGHT[k]
+      const light = base * (off ? (k === "need" ? 0.55 : 0.22) : 1)
       g.save()
-      g.globalAlpha *= dim * (0.65 + depth * 0.35)
+      g.globalAlpha *= Math.max(light, hot ? 0.85 : 0) * (0.7 + depth * 0.3)
 
-      // waiting: ripples going out
+      // it waits for you, or failed: ripples going out
       if (waiting || err) {
         const c = err ? [239, 80, 68] : ORANGE
         for (let i = 0; i < 3; i++) {
-          const k = ((this.t * 0.45 + i / 3) % 1)
+          const q = ((this.t * 0.45 + i / 3) % 1)
           g.beginPath()
-          g.arc(x, y, r * (1.05 + k * 1.3), 0, TAU)
-          g.strokeStyle = rgba(c, (1 - k) * 0.5)
+          g.arc(x, y, r * (1.05 + q * 1.3), 0, TAU)
+          g.strokeStyle = rgba(c, (1 - q) * 0.55)
           g.lineWidth = 1.2
           g.stroke()
           if (err) break
         }
       }
 
-      // the spikes: one per step, the latest ones, all the way round
-      const steps = a.steps || []
-      const show = steps.slice(-56)
-      const N = Math.max(show.length, 12)
-      for (let i = 0; i < show.length; i++) {
-        const [, at, ms] = show[i]
-        const open = !ms
-        const ang = st.spin - Math.PI / 2 + (i / N) * TAU
-        const len = r * (0.18 + 0.62 * stepLen(open ? Math.max(200, now - at) : ms))
-        const latest = i === show.length - 1
-        const c0 = Math.cos(ang), s0 = Math.sin(ang)
-        g.beginPath()
-        g.moveTo(x + c0 * (r + 1), y + s0 * (r + 1))
-        g.lineTo(x + c0 * (r + len), y + s0 * (r + len))
-        if (latest && (open || working)) { g.strokeStyle = rgba(ORANGE, 0.95); g.lineWidth = 1.6 }
-        else { g.strokeStyle = `rgba(255,255,255,${0.18 + 0.32 * stepLen(ms)})`; g.lineWidth = 0.9 }
-        g.stroke()
-        if (ms > 8000 || (latest && open)) {
-          g.fillStyle = latest && (open || working) ? rgba(ORANGE, 1) : "rgba(255,255,255,0.55)"
-          g.beginPath(); g.arc(x + c0 * (r + len), y + s0 * (r + len), latest ? 2 : 1.3, 0, TAU); g.fill()
-        }
-      }
-
-      // the body
+      // the body; the step-by-step stream stays in the dial
       const body = g.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r)
       if (working) { body.addColorStop(0, "#3a2620"); body.addColorStop(0.7, "#1a1513"); body.addColorStop(1, "#2c1a14") }
       else if (err) { body.addColorStop(0, "#3a1c1c"); body.addColorStop(1, "#160d0d") }
+      else if (waiting) { body.addColorStop(0, "#3d2a1a"); body.addColorStop(1, "#17110c") }
       else { body.addColorStop(0, "#26272d"); body.addColorStop(1, "#0f1013") }
       g.fillStyle = body
       g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill()
-      g.strokeStyle = err ? "rgba(239,80,68,0.7)" : working ? "rgba(232,128,84,0.55)" : hot ? "rgba(255,255,255,0.6)" : "rgba(255,255,255,0.22)"
-      g.lineWidth = hot ? 1.6 : 1
+      g.strokeStyle = hot ? "rgba(255,255,255,0.7)" : err ? "rgba(239,80,68,0.8)" : waiting ? rgba(ORANGE, 0.85)
+        : k === "review" ? rgba(GREEN, 0.55) : working ? "rgba(232,128,84,0.45)" : "rgba(255,255,255,0.22)"
+      g.lineWidth = hot || waiting || err ? 1.6 : 1
       g.stroke()
       if (working) {
         // warm glow on its lower edge
@@ -435,17 +521,40 @@
         g.beginPath(); g.arc(sx, sy, 2.6, 0, TAU); g.fill(); g.shadowBlur = 0
       })
 
-      // the loop count, and the title under it
-      const loops = a.loops || a.stepCount || a.turns || 0
-      g.fillStyle = a.status === "done" ? "rgba(255,255,255,0.7)" : "rgba(255,255,255,0.92)"
-      g.font = `300 ${Math.round(r * 0.66)}px ui-sans-serif, -apple-system, "Helvetica Neue", sans-serif`
+      // the task's other conversations: small dots over its top edge
+      const extra = Math.min((a._members || 1) - 1, 9)
+      for (let i = 0; i < extra; i++) {
+        const ang = -Math.PI / 2 + (i - (extra - 1) / 2) * 0.3
+        g.fillStyle = "rgba(255,255,255,0.55)"
+        g.beginPath(); g.arc(x + Math.cos(ang) * (r + 6 * L.u), y + Math.sin(ang) * (r + 6 * L.u), 1.8 * L.u, 0, TAU); g.fill()
+      }
+
+      // what it asks of you: ? an answer, ! a failure, ✓ a result to see
+      const mark = err ? "!" : waiting ? "?" : k === "review" ? "✓" : ""
       g.textAlign = "center"; g.textBaseline = "middle"
-      g.fillText(String(loops), x, y + 1)
-      if (depth > 0.25 || hot) {
+      if (mark) {
+        g.fillStyle = err ? "rgb(239,80,68)" : waiting ? rgba(ORANGE, 1) : rgba(GREEN, 0.95)
+        g.font = `600 ${Math.round(r * 0.78)}px ui-sans-serif, -apple-system, "Helvetica Neue", sans-serif`
+        // under half an hour old: it glows
+        if (k === "review" && now - a.at < 30 * 60e3) { g.shadowColor = rgba(GREEN, 0.9); g.shadowBlur = 12 }
+        g.fillText(mark, x, y + 1)
+        g.shadowBlur = 0
+      }
+      // names only where they matter: what asks for you, or what you point at
+      const named = hot || (!off && (k === "need" || k === "review" || (k === "work" && depth > 0.5)))
+      if (named) {
+        const name = a.task || a.title || ""
         g.font = `${Math.round(11 * L.u * scale)}px ui-sans-serif, -apple-system, "PingFang SC", sans-serif`
-        g.fillStyle = hot ? "rgba(255,255,255,0.85)" : "rgba(255,255,255,0.45)"
-        const title = a.title.length > 16 ? a.title.slice(0, 15) + "…" : a.title
-        g.fillText(title, x, y + r + 16 * L.u * scale)
+        g.fillStyle = hot ? "rgba(255,255,255,0.9)" : k === "work" ? "rgba(255,255,255,0.45)" : "rgba(255,255,255,0.78)"
+        g.fillText(name.length > 16 ? name.slice(0, 15) + "…" : name, x, y + r + 16 * L.u * scale)
+        // and when: how long ago it ended, or how long it has waited
+        const when = k === "review" || k === "old" ? fill(this.words.ended, this.age(now - a.at))
+          : k === "need" ? fill(this.words.waited, this.age(now - a.at)) : ""
+        if (when) {
+          g.font = `${Math.round(10 * L.u * scale)}px ui-sans-serif, -apple-system, "PingFang SC", sans-serif`
+          g.fillStyle = "rgba(255,255,255,0.42)"
+          g.fillText(when, x, y + r + 30 * L.u * scale)
+        }
       }
       g.restore()
     }
@@ -463,7 +572,7 @@
       me.spin += dt * (WORKING.has(a.status) ? 0.8 : 0.02)
       const sx = pp.x + Math.cos(ang) * pp.r, sy = pp.y + Math.sin(ang) * pp.r
       g.save()
-      g.globalAlpha *= a.status === "done" ? 0.5 : 1
+      g.globalAlpha *= (a.status === "done" ? 0.5 : 1) * (this.project && parent && orbitOf(parent) !== this.project ? 0.25 : 1)
       g.beginPath()
       g.moveTo(sx, sy)
       g.quadraticCurveTo(pp.x + Math.cos(ang + 0.35) * d * 0.6, pp.y + Math.sin(ang + 0.35) * d * 0.6, x, y)
@@ -489,6 +598,7 @@
       const lines = [
         [w.status, `${this.label(a)} · ${fill(w.loopN, loops)} · ${fill(w.steps, a.stepCount || 0)}`],
       ]
+      if (a.task) lines.unshift([w.task, `${a.task} · ${fill(w.runs, a._members || 1)}`])
       const last = (a.steps || [])[(a.steps || []).length - 1]
       const step = a.step || (last ? last[0] : "")
       if (step) {
